@@ -121,7 +121,6 @@ export const PreviewPanel = memo(function PreviewPanel({
             onClick={onCopy}
             aria-keyshortcuts="c"
             data-testid="copy-file"
-            aria-label={`Copy ${active.path}`}
           >
             {copyState === "copied" ? (
               <Check
@@ -134,13 +133,14 @@ export const PreviewPanel = memo(function PreviewPanel({
             ) : (
               <Copy aria-hidden="true" data-icon="inline-start" />
             )}
-            <span aria-hidden="true">
+            <span>
               {copyState === "copied"
                 ? "Copied"
                 : copyState === "failed"
                   ? "Select and copy"
                   : "Copy"}
             </span>
+            <span className="sr-only"> {active.path}</span>
             <Kbd aria-hidden="true" className="max-sm:hidden">
               C
             </Kbd>

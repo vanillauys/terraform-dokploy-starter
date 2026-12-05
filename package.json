@@ -1,14 +1,17 @@
 {
   "name": "terraform-dokploy-starter",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && bun run llms:full",
+    "llms:full": "bun scripts/write-llms-full.ts dist",
     "preview": "vite preview",
     "presets:check": "bun scripts/write-presets.ts .presets && for d in .presets/*/; do (cd \"$d\" && terraform init -backend=false -input=false -no-color > /dev/null && terraform validate -no-color && terraform fmt -check -diff -no-color) || exit 1; done",
     "schema:fetch": "bun scripts/fetch-schema.ts",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "check": "tsc --noEmit",
     "lint": "oxlint --deny-warnings",
     "fmt": "oxfmt",
@@ -35,7 +38,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@babel/core": "^8.1.5",
+    "@playwright/test": "^1.65.2",
     "@rolldown/plugin-babel": "^0.3.2",
     "@shadcn/lint": "^0.2.5",
     "@tailwindcss/vite": "^4.3.5",

@@ -1,0 +1,100 @@
+import { readFile } from "node:fs/promises";
+
+import { expect, type Locator, type Page, test as base } from "@playwright/test";
+import { unzipSync, strFromU8 } from "fflate";
+
+import type { Config } from "@/lib/config";
+import { type GeneratedFile, generate } from "@/lib/generator";
+import { encodeConfig } from "@/lib/url-state";
+
+/** Collects each console error, page error, and failed request of a page. */
+export function watch(page: Page, problems: string[]): void {
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(`console: ${message.text()}`);
+  });
+  page.on("pageerror", (error) => problems.push(`page error: ${error.message}`));
+  page.on("requestfailed", (request) => {
+    // A blob URL is the zip download. The browser stops the request when the download starts.
+    if (request.url().startsWith("blob:")) return;
+    problems.push(`request failed: ${request.url()} ${request.failure()?.errorText ?? ""}`);
+  });
+}
+
+interface Fixtures {
+  /** The problems of the page. Each test fails if the list is not empty at the end. */
+  problems: string[];
+}
+
+export const test = base.extend<Fixtures>({
+  problems: [
+    async ({ page }, use) => {
+      const problems: string[] = [];
+      watch(page, problems);
+      await use(problems);
+      expect(problems, "console errors, page errors, and failed requests").toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+export { expect };
+
+/** The URL of the configurer for a config. */
+export function urlOf(config: Config): string {
+  const c = encodeConfig(config);
+  return c === undefined ? "/" : `/?c=${c}`;
+}
+
+/** Opens the configurer and waits until it shows. */
+export async function open(page: Page, config?: Config): Promise<void> {
+  await page.goto(config ? urlOf(config) : "/");
+  await expect(page.getByRole("heading", { level: 1, name: "Dokploy Starter" })).toBeVisible();
+}
+
+/** The text that the preview must show for a file: the content without the last newline. */
+export function shown(file: GeneratedFile): string {
+  return file.content.replace(/\n$/, "");
+}
+
+export function fileOf(config: Config, path: string): GeneratedFile {
+  const file = generate(config).find((f) => f.path === path);
+  if (!file) throw new Error(`generate() gives no ${path}`);
+  return file;
+}
+
+/** The code region of the preview. */
+export function codeRegion(page: Page): Locator {
+  return page.getByTestId("code-region");
+}
+
+/** Waits until the preview shows a file with exactly this text. */
+export async function expectPreview(page: Page, file: GeneratedFile): Promise<void> {
+  await expect(page.getByRole("tab", { name: file.path, exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(codeRegion(page)).toHaveAttribute("aria-label", `Contents of ${file.path}`);
+  await expect.poll(() => codeRegion(page).locator("pre").innerText()).toBe(shown(file));
+}
+
+/** Clicks the download button and returns the file name and the files in the zip. */
+export async function download(page: Page): Promise<{ name: string; files: Map<string, string> }> {
+  const [event] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: /Download \.zip/ }).click(),
+  ]);
+  const path = await event.path();
+  const entries = unzipSync(new Uint8Array(await readFile(path)));
+  const files = new Map(Object.entries(entries).map(([name, bytes]) => [name, strFromU8(bytes)]));
+  return { name: event.suggestedFilename(), files };
+}
+
+/** The files of a config as a map from path to content. */
+export function filesOf(config: Config): Map<string, string> {
+  return new Map(generate(config).map((f) => [f.path, f.content]));
+}
+
+/** The config that the current URL holds, decoded by the app code. */
+export function searchOf(page: Page): string | undefined {
+  return new URL(page.url()).searchParams.get("c") ?? undefined;
+}

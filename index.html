@@ -3,11 +3,223 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" href="data:," />
-    <title>Terraform Dokploy Starter</title>
+    <title>Dokploy Starter: Terraform files for your Dokploy server</title>
+    <meta
+      name="description"
+      content="Configure a Dokploy server in the browser and get the Terraform files for the vanillauys/dokploy provider: projects, apps, compose stacks, databases, S3 backups, and notifications."
+    />
+    <meta name="author" content="Wihan Uys" />
+    <script src="/theme-init.js"></script>
+    <link rel="canonical" href="%SITE_URL%/" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9f6f2" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#120f0c" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Dokploy Starter" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="%SITE_URL%/" />
+    <meta property="og:title" content="Dokploy Starter: Terraform files for your Dokploy server" />
+    <meta
+      property="og:description"
+      content="Configure a Dokploy server in the browser. Get the Terraform files for the vanillauys/dokploy provider. All generation runs in the browser."
+    />
+    <meta property="og:image" content="%SITE_URL%/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Dokploy Starter: configure a Dokploy server, get the Terraform files."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Dokploy Starter: Terraform files for your Dokploy server" />
+    <meta
+      name="twitter:description"
+      content="Configure a Dokploy server in the browser. Get the Terraform files for the vanillauys/dokploy provider."
+    />
+    <meta name="twitter:image" content="%SITE_URL%/og.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "name": "Dokploy Starter",
+            "url": "%SITE_URL%/",
+            "description": "A static web app that generates Terraform files for the vanillauys/dokploy provider. You configure a Dokploy server in the browser, and the app gives the .tf files to copy or download.",
+            "applicationCategory": "DeveloperApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires JavaScript.",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+            "author": {
+              "@type": "Person",
+              "name": "Wihan Uys",
+              "url": "https://github.com/vanillauys"
+            },
+            "license": "https://opensource.org/license/mit",
+            "codeRepository": "https://github.com/vanillauys/terraform-dokploy-starter",
+            "image": "%SITE_URL%/og.png",
+            "featureList": [
+              "Eight presets, from an empty project to a full stack",
+              "Projects with production and dev environments",
+              "Applications from GitHub, GitLab, or a Docker image, with a domain and HTTPS",
+              "Compose stacks from inline YAML, GitHub, or GitLab",
+              "Databases: PostgreSQL, MySQL, MariaDB, MongoDB, Redis, and libSQL",
+              "S3 backups for the databases",
+              "Notifications to Discord, Slack, and email",
+              "Live HCL preview with a copy button for each file",
+              "Zip download of all files",
+              "Share link that holds the full config in the URL",
+              "Secrets as sensitive, ephemeral variables with write-only arguments",
+              "All generation runs in the browser"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Does the site send my config to a server?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. The site is static files, and all generation runs in your browser. The share link holds the config in the URL. Give the link only to people that can see the config."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Where do the secrets go?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "The form never asks for a secret. Each password, token, and API key becomes a sensitive, ephemeral Terraform variable. The files send it to a write-only argument, so Terraform does not keep it in the state or in a saved plan."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Which Terraform version do I need?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Terraform 1.11 or later. Ephemeral variables and write-only arguments need version 1.11. The files pin the provider version that you select at the top of the page."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can the files create the GitHub App?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. Terraform cannot create a GitHub App. Connect the GitHub App in Dokploy first. The files find it by its name with a data source. For GitLab, the files create the provider connection."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Is this an official Dokploy tool?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. Dokploy Starter is an unofficial, open-source tool under the MIT license. It is not affiliated with Dokploy or HashiCorp."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="mx-auto flex noscript-only max-w-3xl flex-col gap-6 px-6 py-12">
+        <header class="flex flex-col gap-2">
+          <h1 class="font-heading text-3xl font-bold tracking-tight font-expanded">
+            Dokploy Starter
+          </h1>
+          <p class="text-lg text-muted-foreground">
+            Configure a Dokploy server. Get the Terraform files.
+          </p>
+        </header>
+        <p class="rounded-lg border bg-card p-4 text-sm">
+          The configurer needs JavaScript. Turn on JavaScript in your browser to use it.
+        </p>
+        <p>
+          Dokploy Starter generates Terraform files for the
+          <a
+            class="underline"
+            href="https://registry.terraform.io/providers/vanillauys/dokploy/latest"
+            >vanillauys/dokploy</a
+          >
+          provider. You pick a preset or fill in the form, and the page shows the files. You can
+          copy each file, download all files as a .zip, or share a link that holds the full config.
+          All generation runs in your browser. No data leaves the page.
+        </p>
+        <section class="flex flex-col gap-2">
+          <h2 class="font-heading text-xl font-semibold">Presets</h2>
+          <ul class="list-disc pl-6">
+            <li>Empty project: a project with its production environment only.</li>
+            <li>
+              GitHub app with a database: an application from GitHub on an HTTPS domain, with a
+              Postgres database.
+            </li>
+            <li>GitLab app: an application from GitLab in the dev environment.</li>
+            <li>
+              Docker image: an application from a Docker image on an HTTP domain, with a Redis
+              cache.
+            </li>
+            <li>
+              Compose stacks: an inline compose stack on a domain and a compose stack from GitHub.
+            </li>
+            <li>
+              Databases with S3 backups: one database of each engine, with a nightly backup to S3.
+            </li>
+            <li>Notifications: deploy messages to Discord, Slack, and email.</li>
+            <li>
+              Full stack: applications, compose stacks, databases, backups, and notifications.
+            </li>
+          </ul>
+        </section>
+        <section class="flex flex-col gap-2">
+          <h2 class="font-heading text-xl font-semibold">The files</h2>
+          <p>
+            <code>versions.tf</code>, <code>provider.tf</code>, <code>variables.tf</code>,
+            <code>main.tf</code>, one file for each kind of block (<code>applications.tf</code>,
+            <code>compose.tf</code>, <code>databases.tf</code>, <code>backups.tf</code>,
+            <code>notifications.tf</code>), <code>terraform.tfvars.example</code>, and
+            <code>README.md</code>. Each secret is a sensitive, ephemeral variable that feeds a
+            write-only argument. The files need Terraform 1.11 or later.
+          </p>
+        </section>
+        <section class="flex flex-col gap-2">
+          <h2 class="font-heading text-xl font-semibold">Links</h2>
+          <ul class="list-disc pl-6">
+            <li>
+              <a class="underline" href="https://github.com/vanillauys/terraform-dokploy-starter"
+                >Source code on GitHub</a
+              >
+            </li>
+            <li>
+              <a class="underline" href="https://github.com/vanillauys/terraform-provider-dokploy"
+                >The vanillauys/dokploy provider on GitHub</a
+              >
+            </li>
+            <li>
+              <a
+                class="underline"
+                href="https://registry.terraform.io/providers/vanillauys/dokploy/latest/docs"
+                >The provider docs in the Terraform Registry</a
+              >
+            </li>
+            <li><a class="underline" href="/llms.txt">llms.txt for agents</a></li>
+          </ul>
+        </section>
+        <p class="text-sm text-muted-foreground">
+          An unofficial tool by Wihan Uys under the MIT license. It is not affiliated with Dokploy
+          or HashiCorp.
+        </p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

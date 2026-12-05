@@ -13,6 +13,7 @@ import {
   useState,
 } from "react";
 
+import { AboutSection } from "@/components/about-section";
 import { AppHeader } from "@/components/app-header";
 import { ApplicationsSection } from "@/components/config-form/applications-section";
 import { BackupsSection } from "@/components/config-form/backups-section";
@@ -526,6 +527,7 @@ function Configurer() {
           </Suspense>
         )}
       </div>
+      <AboutSection />
     </ProviderSchemaProvider>
   );
 }

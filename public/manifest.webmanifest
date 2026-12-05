@@ -1,0 +1,15 @@
+{
+  "name": "Dokploy Starter",
+  "short_name": "Dokploy Starter",
+  "description": "Configure a Dokploy server. Get the Terraform files.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f9f6f2",
+  "theme_color": "#b13e06",
+  "icons": [
+    { "src": "/favicon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/icon-512.png", "type": "image/png", "sizes": "512x512" }
+  ]
+}

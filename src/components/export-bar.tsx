@@ -108,7 +108,6 @@ export const ExportBar = memo(function ExportBar({
           variant="outline"
           onClick={onCopyLink}
           aria-keyshortcuts="l"
-          aria-label={linkState === "copied" ? "Link copied" : "Copy link"}
           data-testid="copy-link"
         >
           {linkState === "copied" ? (
@@ -122,7 +121,7 @@ export const ExportBar = memo(function ExportBar({
           ) : (
             <Link aria-hidden="true" data-icon="inline-start" />
           )}
-          <span aria-hidden="true">{linkState === "copied" ? "Link copied" : "Copy link"}</span>
+          <span>{linkState === "copied" ? "Link copied" : "Copy link"}</span>
           <Kbd aria-hidden="true" className="max-sm:hidden">
             L
           </Kbd>
