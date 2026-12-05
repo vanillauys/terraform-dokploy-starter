@@ -10,6 +10,7 @@ import { DatabasesSection } from "@/components/config-form/databases-section";
 import type { Update } from "@/components/config-form/list";
 import { NotificationsSection } from "@/components/config-form/notifications-section";
 import { ProjectSection } from "@/components/config-form/project-section";
+import { ExportBar, type LinkState } from "@/components/export-bar";
 import { PresetGallery } from "@/components/preset-gallery";
 import { codeRegionId, type CopyState, PreviewPanel } from "@/components/preview/preview-panel";
 import { SummaryStrip } from "@/components/preview/summary-strip";
@@ -26,6 +27,7 @@ import { PRESETS } from "@/lib/presets";
 import { summarize } from "@/lib/summary";
 import { decodeConfig, encodeConfig, SearchParams } from "@/lib/url-state";
 import { cn } from "@/lib/utils";
+import { zipFiles, zipName } from "@/lib/zip";
 
 export const Route = createFileRoute("/")({
   validateSearch: SearchParams,
@@ -103,6 +105,8 @@ function Configurer() {
   const [view, setView] = useState<"form" | "preview">("form");
   const [helpOpen, setHelpOpen] = useState(false);
   const [undo, setUndo] = useState<Config | undefined>(undefined);
+  const [saved, setSaved] = useState<string | undefined>(undefined);
+  const [linkState, setLinkState] = useState<LinkState>("idle");
 
   const active = files.find((f) => f.path === activePath) ?? files[0];
   const activePreset = PRESETS.find((p) => same({ ...p.config, version: config.version }, config));
@@ -152,6 +156,42 @@ function Configurer() {
     window.setTimeout(() => setCopyState((s) => (s === "copied" ? "idle" : s)), 2000);
   };
 
+  const download = () => {
+    const name = zipName(config.project.name);
+    const url = URL.createObjectURL(new Blob([zipFiles(files)], { type: "application/zip" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setSaved(name);
+    announce(`Saved ${name}. Unzip it, then run terraform init, plan, and apply.`);
+  };
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setLinkState("copied");
+      announce("Copied the link to the clipboard. The link holds the full config.");
+    } catch {
+      setLinkState("failed");
+      announce("The clipboard is blocked. Copy the link from the address bar.");
+    }
+    window.setTimeout(() => setLinkState((s) => (s === "copied" ? "idle" : s)), 2000);
+  };
+
+  const share = async () => {
+    try {
+      await navigator.share({
+        title: `${config.project.name} on Dokploy`,
+        url: window.location.href,
+      });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      await copyLink();
+    }
+  };
+
   const step = (by: number) => {
     const i = files.findIndex((f) => f.path === active?.path);
     const next = files[(i + by + files.length) % files.length];
@@ -169,6 +209,8 @@ function Configurer() {
   };
 
   const shortcuts: Shortcut[] = [
+    { key: "s", label: "Download the files as a .zip", run: download },
+    { key: "l", label: "Copy the link to this config", run: () => void copyLink() },
     { key: "c", label: "Copy the current file", run: () => void copy() },
     { key: "]", label: "Show the next file", run: () => step(1) },
     { key: "[", label: "Show the previous file", run: () => step(-1) },
@@ -216,12 +258,12 @@ function Configurer() {
           onVersionChange={(version) => update((c) => ({ ...c, version }))}
           onShowShortcuts={() => setHelpOpen(true)}
         />
-        <main className="mx-auto grid w-full max-w-screen-2xl flex-1 gap-6 lg:min-h-0 lg:grid-cols-2 lg:gap-8 lg:px-6">
+        <main className="mx-auto grid w-full max-w-screen-2xl flex-1 gap-6 lg:min-h-0 lg:grid-cols-2 lg:grid-rows-main lg:gap-x-8 lg:gap-y-3 lg:px-6">
           <div
             id="configure"
             tabIndex={-1}
             className={cn(
-              "relative flex min-w-0 flex-col gap-10 px-4 pt-6 pb-28 outline-none sm:px-6 lg:overflow-y-auto lg:px-1 lg:pb-12",
+              "relative flex min-w-0 flex-col gap-10 px-4 pt-6 pb-40 outline-none sm:px-6 lg:row-span-2 lg:overflow-y-auto lg:px-1 lg:pb-12",
               view === "preview" && "max-lg:hidden",
             )}
           >
@@ -273,7 +315,7 @@ function Configurer() {
           <div
             id="files"
             className={cn(
-              "min-w-0 px-4 pt-6 pb-28 sm:px-6 lg:min-h-0 lg:px-0 lg:pb-6",
+              "min-w-0 px-4 pt-6 pb-40 sm:px-6 lg:min-h-0 lg:px-0 lg:pb-0",
               view === "form" && "max-lg:hidden",
             )}
           >
@@ -286,29 +328,38 @@ function Configurer() {
               header={<SummaryStrip summary={summary} />}
             />
           </div>
+          <div className="fixed inset-x-0 bottom-0 z-20 flex flex-col gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur-sm lg:static lg:col-start-2 lg:border-0 lg:bg-transparent lg:px-0 lg:pt-0 lg:pb-6 lg:backdrop-blur-none">
+            <ExportBar
+              fileCount={files.length}
+              saved={saved}
+              linkState={linkState}
+              canShare={"share" in navigator}
+              onDownload={download}
+              onCopyLink={() => void copyLink()}
+              onShare={() => void share()}
+              onDismiss={() => setSaved(undefined)}
+            />
+            <nav aria-label="View" className="lg:hidden">
+              <ToggleGroup
+                aria-label="Show"
+                variant="segmented"
+                spacing={0}
+                value={[view]}
+                onValueChange={(next) => {
+                  if (next[0] === "form" || next[0] === "preview") setView(next[0]);
+                }}
+                className="w-full"
+              >
+                <ToggleGroupItem value="form" className="flex-1" data-testid="view-form">
+                  Configure
+                </ToggleGroupItem>
+                <ToggleGroupItem value="preview" className="flex-1" data-testid="view-preview">
+                  Files · {summary.resources} resources
+                </ToggleGroupItem>
+              </ToggleGroup>
+            </nav>
+          </div>
         </main>
-        <nav
-          aria-label="View"
-          className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 px-4 py-3 backdrop-blur-sm lg:hidden"
-        >
-          <ToggleGroup
-            aria-label="Show"
-            variant="segmented"
-            spacing={0}
-            value={[view]}
-            onValueChange={(next) => {
-              if (next[0] === "form" || next[0] === "preview") setView(next[0]);
-            }}
-            className="w-full"
-          >
-            <ToggleGroupItem value="form" className="flex-1" data-testid="view-form">
-              Configure
-            </ToggleGroupItem>
-            <ToggleGroupItem value="preview" className="flex-1" data-testid="view-preview">
-              Files · {summary.resources} resources
-            </ToggleGroupItem>
-          </ToggleGroup>
-        </nav>
         <ShortcutHelp
           open={helpOpen}
           onOpenChange={setHelpOpen}
