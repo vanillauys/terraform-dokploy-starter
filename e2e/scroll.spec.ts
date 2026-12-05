@@ -22,11 +22,7 @@ async function offset(page: Page): Promise<number> {
 }
 
 test.describe("scroll position", () => {
-  test("an edit does not move the page to the top", async ({ page, isMobile }) => {
-    // Bug on origin/master: src/routes/index.tsx calls navigate() without resetScroll: false, so
-    // each edit scrolls the window to the top. The desktop layout scrolls the form pane, not the
-    // window, so only the mobile layout shows the bug. The branch feat/seo-meta has the fix.
-    test.fixme(isMobile, "Each edit scrolls the window to the top. Fixed on feat/seo-meta.");
+  test("an edit does not move the page to the top", async ({ page }) => {
     await open(page, FULL_STACK);
 
     const backups = page.getByRole("switch", { name: "Back up databases to S3" });

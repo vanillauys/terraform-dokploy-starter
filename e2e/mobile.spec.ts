@@ -82,10 +82,10 @@ test.describe("mobile layout", () => {
     }
   });
 
-  test("the bottom bar does not hide the end of the form", async ({ page }) => {
+  test("the bottom bar does not hide the end of the page", async ({ page }) => {
     await open(page);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const last = page.getByRole("button", { name: /Email notification$/ });
+    const last = page.getByRole("contentinfo").getByRole("link").last();
     await expect(last).toBeInViewport();
     const bar = await page.getByTestId("export-bar").boundingBox();
     const target = await last.boundingBox();
