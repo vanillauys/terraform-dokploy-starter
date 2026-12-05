@@ -1,5 +1,5 @@
 import { Check, Copy, FileCode2, TriangleAlert } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { memo, type ReactNode, startTransition, useEffect, useState } from "react";
 import type { HighlighterCore } from "shiki/core";
 
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,8 @@ import { CodeView } from "./code-view";
 
 export type CopyState = "idle" | "copied" | "failed";
 
+const NO_LINES: ReadonlySet<number> = new Set();
+
 export function codeRegionId(path: string): string {
   return `code-${path.replaceAll(/[^a-z0-9]+/gi, "-")}`;
 }
@@ -23,7 +25,8 @@ function useHighlighter(): HighlighterCore | undefined {
   useEffect(() => {
     let live = true;
     loadHighlighter().then(
-      (h) => live && setHl(h),
+      // The first highlight is slow. A transition lets a key press go first.
+      (h) => live && startTransition(() => setHl(h)),
       () => {},
     );
     return () => {
@@ -32,6 +35,26 @@ function useHighlighter(): HighlighterCore | undefined {
   }, []);
   return hl;
 }
+
+/** The file tabs. `paths` holds one path on each line, so that an edit of a file content does not render the tabs again. */
+const FileTabs = memo(function FileTabs({ paths }: { paths: string }) {
+  return (
+    <TabsList variant="line" wrap aria-label="Files">
+      {paths.split("\n").map((path, i) => (
+        <TabsTrigger
+          key={path}
+          value={path}
+          id={`file-tab-${codeRegionId(path)}`}
+          data-testid={`file-tab-${path}`}
+          aria-controls={codeRegionId(path)}
+          aria-keyshortcuts={i < 9 ? String(i + 1) : undefined}
+        >
+          {path}
+        </TabsTrigger>
+      ))}
+    </TabsList>
+  );
+});
 
 /** Keeps the previous files, so that the view can mark the lines that the last edit changed. */
 function useChangedLines(files: GeneratedFile[]): Map<string, Set<number>> {
@@ -46,7 +69,7 @@ function useChangedLines(files: GeneratedFile[]): Map<string, Set<number>> {
   return state.changed;
 }
 
-export function PreviewPanel({
+export const PreviewPanel = memo(function PreviewPanel({
   files,
   active,
   onActiveChange,
@@ -90,20 +113,7 @@ export function PreviewPanel({
       >
         <div className="flex items-start gap-2 border-b px-2 py-1.5">
           <div className="scrollbar-none min-w-0 flex-1 overflow-x-auto overflow-y-hidden pb-1.5">
-            <TabsList variant="line" wrap aria-label="Files">
-              {files.map((f, i) => (
-                <TabsTrigger
-                  key={f.path}
-                  value={f.path}
-                  id={`file-tab-${codeRegionId(f.path)}`}
-                  data-testid={`file-tab-${f.path}`}
-                  aria-controls={codeRegionId(f.path)}
-                  aria-keyshortcuts={i < 9 ? String(i + 1) : undefined}
-                >
-                  {f.path}
-                </TabsTrigger>
-              ))}
-            </TabsList>
+            <FileTabs paths={files.map((f) => f.path).join("\n")} />
           </div>
           <Button
             variant={copyState === "copied" ? "secondary" : "ghost"}
@@ -149,7 +159,7 @@ export function PreviewPanel({
           <CodeView
             path={active.path}
             content={active.content}
-            changed={changed.get(active.path) ?? new Set()}
+            changed={changed.get(active.path) ?? NO_LINES}
             highlighter={highlighter}
           />
         </div>
@@ -170,4 +180,4 @@ export function PreviewPanel({
       {footer}
     </section>
   );
-}
+});

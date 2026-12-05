@@ -1,4 +1,5 @@
 import { Check, Download, Link, Share2, TriangleAlert, X } from "lucide-react";
+import { memo } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
@@ -10,7 +11,7 @@ const STEPS = ["terraform init", "terraform plan", "terraform apply"];
 const DELAYS = ["motion-delay-150", "motion-delay-200", "motion-delay-300"];
 
 /** The end of the task: get the files, or share the config. */
-export function ExportBar({
+export const ExportBar = memo(function ExportBar({
   fileCount,
   saved,
   linkState,
@@ -149,4 +150,4 @@ export function ExportBar({
       )}
     </div>
   );
-}
+});

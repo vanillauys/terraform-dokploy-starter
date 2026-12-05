@@ -1,4 +1,5 @@
 import { ArrowUpRight, Keyboard, Monitor, Moon, Sun } from "lucide-react";
+import { memo } from "react";
 
 import { useTheme } from "@/components/theme-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -23,7 +24,7 @@ const LINKS = [
   { href: "https://registry.terraform.io/providers/vanillauys/dokploy/latest", label: "Registry" },
 ];
 
-export function AppHeader({
+export const AppHeader = memo(function AppHeader({
   version,
   onVersionChange,
   onShowShortcuts,
@@ -136,4 +137,4 @@ export function AppHeader({
       </div>
     </header>
   );
-}
+});

@@ -1,17 +1,11 @@
 import { Plus } from "lucide-react";
+import { memo, useCallback } from "react";
 
 import { Button } from "@/components/ui/button";
-import {
-  Compose,
-  ComposeDomain,
-  type Config,
-  GitHubSource,
-  GitLabSource,
-  RawSource,
-} from "@/lib/config";
+import { Compose, ComposeDomain, GitHubSource, GitLabSource, RawSource } from "@/lib/config";
 
 import { ChoiceField, TextAreaField, TextField } from "./fields";
-import { EmptyState, FormSection, ItemCard, MAX_ITEMS } from "./form-section";
+import { EmptyState, FormSection, ItemCard, type ItemActions, MAX_ITEMS } from "./form-section";
 import { type Update, useListActions } from "./list";
 import { FORMAT } from "./messages";
 import { DomainFields, EnvironmentField, GIT_DEFAULTS, GitFields, toLabel } from "./shared-fields";
@@ -43,9 +37,21 @@ const NEW: { type: Source["type"]; label: string }[] = [
   { type: "gitlab", label: "From GitLab" },
 ];
 
-export function ComposeSection({ config, update }: { config: Config; update: Update }) {
-  const items = config.composes;
-  const set = (composes: Compose[]) => update((c) => ({ ...c, composes }));
+export const ComposeSection = memo(function ComposeSection({
+  items,
+  devExists,
+  update,
+}: {
+  items: Compose[];
+  devExists: boolean;
+  update: Update;
+}) {
+  const set = useCallback((composes: Compose[]) => update((c) => ({ ...c, composes })), [update]);
+  const setItem = useCallback(
+    (i: number, item: Compose) =>
+      update((c) => ({ ...c, composes: c.composes.map((old, j) => (j === i ? item : old)) })),
+    [update],
+  );
   const list = useListActions({
     items,
     set,
@@ -55,7 +61,6 @@ export function ComposeSection({ config, update }: { config: Config; update: Upd
     rename: (c, name) => ({ ...c, name }),
     addButtonId: "composes-add-raw",
   });
-  const setItem = (i: number, c: Compose) => set(items.map((old, j) => (j === i ? c : old)));
   const addButtons = NEW.map((n) => (
     <Button
       key={n.type}
@@ -93,108 +98,139 @@ export function ComposeSection({ config, update }: { config: Config; update: Upd
         </EmptyState>
       ) : (
         <ul className="flex flex-col gap-3" aria-label="Compose services">
-          {items.map((c, i) => {
-            const id = `composes-${i}`;
-            const source = c.source;
-            return (
-              <ItemCard
-                // oxlint-disable-next-line react/no-array-index-key -- The items have no id. The position is the identity.
-                key={i}
-                id={id}
-                tile={source.type === "raw" ? "compose" : source.type}
-                title={c.name}
-                meta={`${c.environment} · ${describe(c)}${c.domain ? ` · ${c.domain.host}` : ""}`}
-                kind="compose service"
-                index={i}
-                count={items.length}
-                canDuplicate={!list.full}
-                defaultOpen={i === list.added || items.length === 1}
-                actions={list.actions(i)}
-              >
-                <TextField
-                  id={`${id}-name`}
-                  label="Name"
-                  value={c.name}
-                  onChange={(name) => setItem(i, { ...c, name })}
-                  schema={NAME}
-                  format={FORMAT.name}
-                  help={["dokploy_compose", "name"]}
-                />
-                <EnvironmentField
-                  id={`${id}-environment`}
-                  value={c.environment}
-                  devExists={config.project.dev}
-                  onChange={(environment) => setItem(i, { ...c, environment })}
-                  resource="dokploy_compose"
-                />
-                <div className="sm:col-span-2">
-                  <ChoiceField
-                    id={`${id}-source`}
-                    label="Source"
-                    value={source.type}
-                    onChange={(type) => setItem(i, { ...c, source: withSourceType(source, type) })}
-                    options={[
-                      { value: "raw", label: "Inline file", tile: "compose" },
-                      { value: "github", label: "GitHub", tile: "github" },
-                      { value: "gitlab", label: "GitLab", tile: "gitlab" },
-                    ]}
-                  />
-                </div>
-                {source.type === "raw" ? (
-                  <div className="sm:col-span-2">
-                    <TextAreaField
-                      id={`${id}-compose-file`}
-                      label="Compose file"
-                      value={source.composeFile}
-                      onChange={(composeFile) =>
-                        setItem(i, { ...c, source: { ...source, composeFile } })
-                      }
-                      schema={COMPOSE_FILE}
-                      help={["dokploy_compose", "raw.compose_file"]}
-                    />
-                  </div>
-                ) : (
-                  <>
-                    <GitFields
-                      id={id}
-                      source={source}
-                      resource="dokploy_compose"
-                      onChange={(next) => setItem(i, { ...c, source: next })}
-                    />
-                    <TextField
-                      id={`${id}-compose-path`}
-                      label="Compose file path"
-                      value={c.composePath}
-                      onChange={(composePath) => setItem(i, { ...c, composePath })}
-                      schema={COMPOSE_PATH}
-                      format={FORMAT.oneLine}
-                      help={["dokploy_compose", "compose_path"]}
-                    />
-                  </>
-                )}
-                <DomainFields
-                  id={id}
-                  domain={c.domain}
-                  fallback={ComposeDomain.parse({
-                    host: `${toLabel(c.name)}.example.com`,
-                    port: 80,
-                  })}
-                  onChange={(domain) => setItem(i, { ...c, domain })}
-                  serviceName={
-                    c.domain
-                      ? {
-                          value: c.domain.serviceName,
-                          onChange: (serviceName) =>
-                            c.domain && setItem(i, { ...c, domain: { ...c.domain, serviceName } }),
-                        }
-                      : undefined
-                  }
-                />
-              </ItemCard>
-            );
-          })}
+          {items.map((c, i) => (
+            <ComposeItem
+              // oxlint-disable-next-line react/no-array-index-key -- The items have no id. The position is the identity.
+              key={i}
+              c={c}
+              index={i}
+              count={items.length}
+              devExists={devExists}
+              canDuplicate={!list.full}
+              defaultOpen={i === list.added || items.length === 1}
+              actions={list.actions}
+              onChange={setItem}
+            />
+          ))}
         </ul>
       )}
     </FormSection>
   );
-}
+});
+
+const ComposeItem = memo(function ComposeItem({
+  c,
+  index,
+  count,
+  devExists,
+  canDuplicate,
+  defaultOpen,
+  actions,
+  onChange,
+}: {
+  c: Compose;
+  index: number;
+  count: number;
+  devExists: boolean;
+  canDuplicate: boolean;
+  defaultOpen: boolean;
+  actions: ItemActions;
+  onChange: (index: number, item: Compose) => void;
+}) {
+  const id = `composes-${index}`;
+  const source = c.source;
+  return (
+    <ItemCard
+      id={id}
+      tile={source.type === "raw" ? "compose" : source.type}
+      title={c.name}
+      meta={`${c.environment} · ${describe(c)}${c.domain ? ` · ${c.domain.host}` : ""}`}
+      kind="compose service"
+      index={index}
+      count={count}
+      canDuplicate={canDuplicate}
+      defaultOpen={defaultOpen}
+      actions={actions}
+    >
+      <TextField
+        id={`${id}-name`}
+        label="Name"
+        value={c.name}
+        onChange={(name) => onChange(index, { ...c, name })}
+        schema={NAME}
+        format={FORMAT.name}
+        help={["dokploy_compose", "name"]}
+      />
+      <EnvironmentField
+        id={`${id}-environment`}
+        value={c.environment}
+        devExists={devExists}
+        onChange={(environment) => onChange(index, { ...c, environment })}
+        resource="dokploy_compose"
+      />
+      <div className="sm:col-span-2">
+        <ChoiceField
+          id={`${id}-source`}
+          label="Source"
+          value={source.type}
+          onChange={(type) => onChange(index, { ...c, source: withSourceType(source, type) })}
+          options={[
+            { value: "raw", label: "Inline file", tile: "compose" },
+            { value: "github", label: "GitHub", tile: "github" },
+            { value: "gitlab", label: "GitLab", tile: "gitlab" },
+          ]}
+        />
+      </div>
+      {source.type === "raw" ? (
+        <div className="sm:col-span-2">
+          <TextAreaField
+            id={`${id}-compose-file`}
+            label="Compose file"
+            value={source.composeFile}
+            onChange={(composeFile) =>
+              onChange(index, { ...c, source: { ...source, composeFile } })
+            }
+            schema={COMPOSE_FILE}
+            help={["dokploy_compose", "raw.compose_file"]}
+          />
+        </div>
+      ) : (
+        <>
+          <GitFields
+            id={id}
+            source={source}
+            resource="dokploy_compose"
+            onChange={(next) => onChange(index, { ...c, source: next })}
+          />
+          <TextField
+            id={`${id}-compose-path`}
+            label="Compose file path"
+            value={c.composePath}
+            onChange={(composePath) => onChange(index, { ...c, composePath })}
+            schema={COMPOSE_PATH}
+            format={FORMAT.oneLine}
+            help={["dokploy_compose", "compose_path"]}
+          />
+        </>
+      )}
+      <DomainFields
+        id={id}
+        domain={c.domain}
+        fallback={ComposeDomain.parse({
+          host: `${toLabel(c.name)}.example.com`,
+          port: 80,
+        })}
+        onChange={(domain) => onChange(index, { ...c, domain })}
+        serviceName={
+          c.domain
+            ? {
+                value: c.domain.serviceName,
+                onChange: (serviceName) =>
+                  c.domain && onChange(index, { ...c, domain: { ...c.domain, serviceName } }),
+              }
+            : undefined
+        }
+      />
+    </ItemCard>
+  );
+});

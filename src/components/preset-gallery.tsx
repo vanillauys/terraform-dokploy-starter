@@ -1,4 +1,5 @@
 import { Check } from "lucide-react";
+import { memo } from "react";
 
 import { ElementTile, TILES, type TileKind } from "@/components/element-tile";
 import type { Config } from "@/lib/config";
@@ -40,7 +41,7 @@ const DELAYS = [
   "motion-delay-150",
 ];
 
-export function PresetGallery({
+export const PresetGallery = memo(function PresetGallery({
   activeId,
   onSelect,
 }: {
@@ -133,4 +134,4 @@ export function PresetGallery({
       </ul>
     </section>
   );
-}
+});

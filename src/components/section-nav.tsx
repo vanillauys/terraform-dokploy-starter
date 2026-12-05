@@ -1,7 +1,9 @@
+import { memo } from "react";
+
 import type { Config } from "@/lib/config";
 
 /** Links to the form sections, with the count of each block (chunking, goal gradient). */
-export function SectionNav({ config }: { config: Config }) {
+export const SectionNav = memo(function SectionNav({ config }: { config: Config }) {
   const backups = config.backups.enabled;
   const items = [
     { id: "project", label: "Project", count: undefined },
@@ -33,4 +35,4 @@ export function SectionNav({ config }: { config: Config }) {
       </ul>
     </nav>
   );
-}
+});

@@ -1,3 +1,5 @@
+import { memo } from "react";
+
 import { ElementTile } from "@/components/element-tile";
 import { type Config, GitHubSettings, GitLabSettings, Project } from "@/lib/config";
 
@@ -13,16 +15,30 @@ const GITLAB_NAME = GitLabSettings.shape.name.unwrap().unwrap();
 const GITLAB_URL = GitLabSettings.shape.url.unwrap().unwrap();
 const GITLAB_GROUP = GitLabSettings.shape.groupName.unwrap().unwrap();
 
-function uses(config: Config, type: "github" | "gitlab"): boolean {
+/** Tells if an application or a compose service of the config uses a Git provider. */
+export function uses(config: Config, type: "github" | "gitlab"): boolean {
   return [...config.applications, ...config.composes].some((s) => s.source.type === type);
 }
 
-export function ProjectSection({ config, update }: { config: Config; update: Update }) {
-  const { project } = config;
+export const ProjectSection = memo(function ProjectSection({
+  project,
+  githubSettings,
+  gitlabSettings,
+  github,
+  gitlab,
+  update,
+}: {
+  project: Config["project"];
+  githubSettings: Config["github"];
+  gitlabSettings: Config["gitlab"];
+  /** True when the config uses GitHub. */
+  github: boolean;
+  /** True when the config uses GitLab. */
+  gitlab: boolean;
+  update: Update;
+}) {
   const setProject = (next: Partial<Config["project"]>) =>
     update((c) => ({ ...c, project: { ...c.project, ...next } }));
-  const github = uses(config, "github");
-  const gitlab = uses(config, "gitlab");
 
   return (
     <FormSection
@@ -85,7 +101,7 @@ export function ProjectSection({ config, update }: { config: Config; update: Upd
               <TextField
                 id="github-provider-name"
                 label="GitHub App name in Dokploy"
-                value={config.github.providerName}
+                value={githubSettings.providerName}
                 onChange={(providerName) => update((c) => ({ ...c, github: { providerName } }))}
                 schema={GITHUB_APP}
                 format={FORMAT.name}
@@ -105,7 +121,7 @@ export function ProjectSection({ config, update }: { config: Config; update: Upd
                 <TextField
                   id="gitlab-name"
                   label="Provider name"
-                  value={config.gitlab.name}
+                  value={gitlabSettings.name}
                   onChange={(name) => update((c) => ({ ...c, gitlab: { ...c.gitlab, name } }))}
                   schema={GITLAB_NAME}
                   format={FORMAT.name}
@@ -114,7 +130,7 @@ export function ProjectSection({ config, update }: { config: Config; update: Upd
                 <TextField
                   id="gitlab-url"
                   label="GitLab URL"
-                  value={config.gitlab.url}
+                  value={gitlabSettings.url}
                   placeholder="https://gitlab.com"
                   inputMode="url"
                   onChange={(url) => update((c) => ({ ...c, gitlab: { ...c.gitlab, url } }))}
@@ -126,7 +142,7 @@ export function ProjectSection({ config, update }: { config: Config; update: Upd
                 <TextField
                   id="gitlab-group"
                   label="Group name"
-                  value={config.gitlab.groupName}
+                  value={gitlabSettings.groupName}
                   placeholder="Optional"
                   onChange={(groupName) =>
                     update((c) => ({ ...c, gitlab: { ...c.gitlab, groupName } }))
@@ -142,4 +158,4 @@ export function ProjectSection({ config, update }: { config: Config; update: Upd
       )}
     </FormSection>
   );
-}
+});
