@@ -1,0 +1,59 @@
+name: terraform-dokploy-starter
+
+services:
+  # The production image: the static build behind nginx.
+  # Start it with: docker compose up --build
+  # Build it again on each change with: docker compose up --build --watch
+  web:
+    build: .
+    image: terraform-dokploy-starter:local
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    develop:
+      watch:
+        - action: rebuild
+          path: .
+          ignore:
+            - node_modules/
+            - dist/
+            - docs/
+            - .git/
+            - .presets/
+            - .tanstack/
+            - .playwright-mcp/
+
+  # The Vite dev server with hot reload.
+  # Start it with: docker compose --profile dev up dev --build --watch
+  dev:
+    profiles: [dev]
+    build:
+      context: .
+      target: dev
+    image: terraform-dokploy-starter:dev
+    ports:
+      - "${DEV_PORT:-5173}:5173"
+    develop:
+      watch:
+        - action: sync
+          path: .
+          target: /app
+          ignore:
+            - node_modules/
+            - dist/
+            - docs/
+            - .git/
+            - .presets/
+            - .tanstack/
+            - .playwright-mcp/
+        - action: rebuild
+          path: package.json
+        - action: rebuild
+          path: bun.lock

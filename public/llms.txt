@@ -1,0 +1,55 @@
+# Dokploy Starter
+
+> A static web app that generates Terraform files for the `vanillauys/dokploy` provider, which manages a Dokploy server. The user configures the server in the browser, and the app gives the `.tf` files to copy or download as a `.zip`. All generation runs in the browser. There is no backend and no API.
+
+The app has one page, `/`. The full config lives in the `c` search param, so a URL is a complete, shareable config. An unknown path shows a "not found" page. The site is unofficial: it is not affiliated with Dokploy or HashiCorp. License: MIT.
+
+### Use the app as an agent
+
+- To open a preset, load `/` and click the preset button. Each preset button has the id `preset-<id>`.
+- To read the files, click a file tab (`data-testid="file-tab-<path>"`) and read the region with `data-testid="code-region"`. The download button is `data-testid="download-zip"`. The copy link button is `data-testid="copy-link"`.
+- Each form field has a stable `id` and the same `data-testid`. A text field also has the same `name`. The id starts with the section and the item index: for example `project-name`, `applications-0-name`, `databases-1-engine`.
+- Each form section has the id `section-<name>`: `project`, `applications`, `composes`, `databases`, `backups`, `notifications`.
+- The shortcuts work when the focus is not in a field: `s` downloads the `.zip`, `l` copies the link, `c` copies the current file, `[` and `]` show the previous and next file, `1` to `9` show a file, `p` goes to the presets, `e` goes to the form, `f` goes to the file contents, `d` switches the theme, `?` shows the shortcut list.
+
+### The URL format
+
+`/?c=1.<payload>`. The `1.` prefix is the encoding version. `<payload>` is `base64url(deflate(JSON))`, without padding, of the config with each default value removed. A `type` key always stays. A missing, damaged, or unknown value gives the default config. Each field has a fallback, so a value that is not valid becomes its default.
+
+To make a link without the page: write the JSON of the fields that you change, compress it with raw deflate (zlib level 9 is fine, without a zlib header), encode it as base64url without `=`, and add the `1.` prefix. Example: `{"project":{"name":"shop"}}`.
+
+### The config model
+
+- `version`: the provider version. Now only `"1.13.0"`.
+- `project`: `name`, `description`, `dev` (true adds a `dev` environment beside `production`).
+- `github`: `providerName`, the name of the GitHub App in Dokploy. The files look it up with a data source.
+- `gitlab`: `name`, `url` (empty means gitlab.com), `groupName`.
+- `applications[]` (max 20): `name`, `environment` (`production` or `dev`), `source` (`{type:"github",owner,repository,branch}`, `{type:"gitlab",owner,repository,branch,projectId,pathNamespace}`, or `{type:"docker",image}`), `buildType` (`nixpacks`, `dockerfile`, `railpack`, `heroku_buildpacks`, `paketo_buildpacks`, `static`), `domain` (`null` or `{host,port,https}`), `env[]` (`{key,value}`).
+- `composes[]` (max 20): `name`, `environment`, `source` (`{type:"raw",composeFile}`, github, or gitlab), `composePath`, `domain` (`null` or `{host,port,https,serviceName}`).
+- `databases[]` (max 20): `name`, `engine` (`postgres`, `mysql`, `mariadb`, `mongo`, `redis`, `libsql`), `environment`, `databaseName`, `user`, `dockerImage` (empty keeps the provider default), `backup`.
+- `backups`: `enabled`, `destinationName`, `providerName`, `endpoint`, `bucket`, `region`, `schedule` (cron), `keepLatestCount`. Redis has no backups.
+- `notifications[]` (max 20): `{type:"discord",name,events}`, `{type:"slack",name,channel,events}`, or `{type:"email",name,smtpServer,smtpPort,username,fromAddress,toAddresses,events}`. `events` has the booleans `appDeploy`, `appBuildError`, `databaseBackup`, `volumeBackup`, `dokployBackup`, `dokployRestart`, `dockerCleanup`, `serverThreshold`.
+
+### Presets
+
+`project`, `github-app`, `gitlab-app`, `docker-app`, `compose`, `databases`, `notifications`, `full-stack`.
+
+### The output files
+
+- `versions.tf`: `required_version = ">= 1.11"` and the provider pin `~> <major>.<minor>`.
+- `provider.tf`: the provider block with the `dokploy_endpoint` and `dokploy_api_key` variables.
+- `variables.tf`: each input. Each secret is `sensitive` and `ephemeral`, and feeds a write-only `*_wo` argument with a `*_wo_version`.
+- `main.tf`: the project and the `dev` environment.
+- `applications.tf`, `compose.tf`, `databases.tf`, `backups.tf`, `notifications.tf`: only when the config has that block.
+- `terraform.tfvars.example` and `README.md`.
+
+## Docs
+
+- [llms-full.txt](llms-full.txt): this file, plus the JSON Schema of the config and a share link for each preset.
+- [Provider docs](https://registry.terraform.io/providers/vanillauys/dokploy/latest/docs): each resource and attribute of `vanillauys/dokploy`.
+- [Provider source](https://github.com/vanillauys/terraform-provider-dokploy): examples for each resource in `examples/resources/`.
+- [Provider schema](schemas/schema-v1.13.0.json): the output of `terraform providers schema -json` for version 1.13.0.
+
+## Optional
+
+- [Source code](https://github.com/vanillauys/terraform-dokploy-starter): the app, under the MIT license.
