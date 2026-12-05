@@ -55,7 +55,7 @@ test.describe("themes", () => {
     await page.addInitScript(() => {
       localStorage.setItem("theme", "dark");
       new MutationObserver((_, observer) => {
-        if (document.getElementById("root")?.childElementCount) {
+        if (document.body) {
           observer.disconnect();
           sessionStorage.setItem("first-class", document.documentElement.className);
         }
