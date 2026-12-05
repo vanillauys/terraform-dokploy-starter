@@ -1,0 +1,173 @@
+<!doctype html>
+<!-- The source of public/og.png. See "Open Graph image" in README.md. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" href="/node_modules/@fontsource-variable/archivo/wdth.css" />
+    <link rel="stylesheet" href="/node_modules/@fontsource-variable/geist/index.css" />
+    <link rel="stylesheet" href="/node_modules/@fontsource-variable/jetbrains-mono/index.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        position: relative;
+        font-family: "Geist Variable", sans-serif;
+        color: #201914;
+        background-color: #f9f6f2;
+        background-image: radial-gradient(#d6d0c9 1.5px, transparent 1.5px);
+        background-size: 24px 24px;
+        -webkit-font-smoothing: antialiased;
+      }
+      .left {
+        position: absolute;
+        left: 72px;
+        top: 72px;
+        bottom: 64px;
+        width: 560px;
+        display: flex;
+        flex-direction: column;
+      }
+      .mark {
+        width: 104px;
+        height: 104px;
+        border-radius: 22px;
+        background: #b13e06;
+        color: #fdf9f4;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: "Archivo Variable", sans-serif;
+        font-stretch: 125%;
+        font-weight: 700;
+        font-size: 46px;
+      }
+      h1 {
+        margin-top: 40px;
+        font-family: "Archivo Variable", sans-serif;
+        font-stretch: 125%;
+        font-weight: 700;
+        font-size: 64px;
+        line-height: 1.02;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin-top: 20px;
+        font-size: 28px;
+        line-height: 1.3;
+        color: #635951;
+      }
+      .foot {
+        margin-top: auto;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font-family: "JetBrains Mono Variable", monospace;
+        font-size: 20px;
+        color: #635951;
+      }
+      .tiles {
+        display: flex;
+        gap: 8px;
+      }
+      .tiles span {
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        background: #fefcf9;
+        border: 1px solid #e3ddd5;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .tiles img {
+        width: 28px;
+        height: 28px;
+      }
+      .card {
+        position: absolute;
+        left: 676px;
+        top: 112px;
+        width: 620px;
+        border-radius: 14px;
+        border: 1px solid #e3ddd5;
+        background: #fefcf9;
+        box-shadow: 0 24px 60px -24px rgb(32 25 20 / 0.28);
+        overflow: hidden;
+      }
+      .tabs {
+        display: flex;
+        gap: 28px;
+        padding: 18px 26px 0;
+        border-bottom: 1px solid #e3ddd5;
+        font-size: 19px;
+        color: #635951;
+      }
+      .tabs span {
+        padding-bottom: 14px;
+      }
+      .tabs .on {
+        color: #201914;
+        border-bottom: 2px solid #b13e06;
+      }
+      pre {
+        padding: 22px 26px 26px;
+        font-family: "JetBrains Mono Variable", monospace;
+        font-size: 19px;
+        line-height: 1.75;
+        color: #1f2328;
+        counter-reset: line;
+      }
+      pre span.l {
+        display: block;
+      }
+      pre span.l::before {
+        counter-increment: line;
+        content: counter(line);
+        display: inline-block;
+        width: 2ch;
+        margin-right: 22px;
+        text-align: right;
+        color: #8c8279;
+      }
+      .k {
+        color: #cf222e;
+      }
+      .s {
+        color: #0a3069;
+      }
+      .n {
+        color: #0550ae;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="left">
+      <div class="mark">Tf</div>
+      <h1>Dokploy Starter</h1>
+      <p>Configure a Dokploy server.<br />Get the Terraform files.</p>
+      <div class="foot">
+        <div class="tiles">
+          <span><img src="/node_modules/devicon/icons/github/github-original.svg" alt="" /></span>
+          <span><img src="/node_modules/devicon/icons/docker/docker-original.svg" alt="" /></span>
+          <span
+            ><img src="/node_modules/devicon/icons/postgresql/postgresql-original.svg" alt=""
+          /></span>
+          <span><img src="/node_modules/devicon/icons/redis/redis-original.svg" alt="" /></span>
+        </div>
+        vanillauys/dokploy
+      </div>
+    </div>
+    <div class="card">
+      <div class="tabs">
+        <span>versions.tf</span><span>main.tf</span><span class="on">databases.tf</span
+        ><span>variables.tf</span>
+      </div>
+      <pre><span class="l"><span class="k">resource</span> <span class="s">"dokploy_postgres"</span> <span class="s">"app_db"</span> {</span><span class="l">  name           = <span class="s">"app-db"</span></span><span class="l">  environment_id = dokploy_project.main.production_environment_id</span><span class="l">  database_name  = <span class="s">"app"</span></span><span class="l">  database_user  = <span class="s">"app"</span></span><span class="l"> </span><span class="l">  database_password_wo         = var.postgres_app_db_password</span><span class="l">  database_password_wo_version = <span class="n">1</span></span><span class="l">}</span></pre>
+    </div>
+  </body>
+</html>

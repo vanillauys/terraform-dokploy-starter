@@ -44,6 +44,8 @@ function RootError({ error, reset }: ErrorComponentProps) {
 function NotFound() {
   return (
     <Message title="This page does not exist">
+      <title>Page not found · Dokploy Starter</title>
+      <meta name="robots" content="noindex" />
       <p className="text-sm text-muted-foreground">The site has one page: the configurer.</p>
       <Button render={<Link to="/" />} nativeButton={false}>
         Open the configurer
