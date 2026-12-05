@@ -64,7 +64,11 @@ function useConfigState() {
   const write = (config: Config, replace: boolean) => {
     const next = encodeConfig(config);
     setState((s) => ({ ...s, config, pending: [...s.pending, next ?? ""] }));
-    void navigate({ search: next === undefined ? {} : { c: next }, replace });
+    void navigate({
+      search: next === undefined ? {} : { c: next },
+      replace,
+      resetScroll: false,
+    });
   };
 
   return { config: state.config, write };
