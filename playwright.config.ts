@@ -10,7 +10,7 @@ const chrome = process.env.PLAYWRIGHT_CHROME_PATH;
 const launchOptions = chrome ? { executablePath: chrome } : {};
 
 /** The mobile project runs only the specs that check the small layout. */
-const MOBILE_SPECS = /(load|mobile|scroll|a11y)\.spec\.ts$/;
+const MOBILE_SPECS = /\/(load|mobile|scroll|a11y)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "e2e",
