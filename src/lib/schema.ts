@@ -97,7 +97,39 @@ export const SchemaFile = z.object({
 });
 export type SchemaFile = z.infer<typeof SchemaFile>;
 
+/** The outline of a schema file. `loadProviderSchema` checks each schema in it with `Schema`. */
+const SchemaFileOutline = z.object({
+  format_version: z.string(),
+  provider_schemas: z.object({
+    [PROVIDER_ADDRESS]: z.object({
+      provider: z.unknown(),
+      resource_schemas: z.record(z.string(), z.unknown()),
+      data_source_schemas: z.record(z.string(), z.unknown()),
+    }),
+  }),
+});
+
+/** Gives the main thread back, so that a key press does not wait for the schema check. */
+const yieldToMain = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** Checks each schema of a record in its own task. */
+async function parseEach(record: Record<string, unknown>): Promise<Record<string, Schema>> {
+  const out: Record<string, Schema> = {};
+  for (const [name, value] of Object.entries(record)) {
+    // oxlint-disable-next-line no-await-in-loop -- Each check runs in a new task on purpose.
+    await yieldToMain();
+    out[name] = Schema.parse(value);
+  }
+  return out;
+}
+
+/** Loads the schema of a provider version. It gives the same result as `SchemaFile.parse`, in small tasks. */
 export async function loadProviderSchema(version: ProviderVersion): Promise<ProviderSchema> {
   const res = await fetch(`/schemas/schema-v${version}.json`);
-  return SchemaFile.parse(await res.json()).provider_schemas[PROVIDER_ADDRESS];
+  const file = SchemaFileOutline.parse(await res.json()).provider_schemas[PROVIDER_ADDRESS];
+  return {
+    provider: Schema.parse(file.provider),
+    resource_schemas: await parseEach(file.resource_schemas),
+    data_source_schemas: await parseEach(file.data_source_schemas),
+  };
 }
