@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "presets:check": "bun scripts/write-presets.ts .presets && for d in .presets/*/; do (cd \"$d\" && terraform init -backend=false -input=false -no-color > /dev/null && terraform validate -no-color && terraform fmt -check -diff -no-color) || exit 1; done",
     "schema:fetch": "bun scripts/fetch-schema.ts",
     "test": "vitest run",
     "check": "tsc --noEmit",
