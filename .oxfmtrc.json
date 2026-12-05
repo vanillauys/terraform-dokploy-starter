@@ -7,5 +7,5 @@
     "stylesheet": "./src/index.css",
     "functions": ["cn", "cva"]
   },
-  "ignorePatterns": ["src/routeTree.gen.ts", "bun.lock"]
+  "ignorePatterns": ["src/routeTree.gen.ts", "bun.lock", "public/schemas/*.json"]
 }
