@@ -1,3 +1,14 @@
+import {
+  Database,
+  FolderKanban,
+  HardDriveUpload,
+  Layers,
+  type LucideIcon,
+  Mail,
+  MessageCircle,
+} from "lucide-react";
+
+import { type TechName, TechIcon } from "@/components/tech-icon";
 import { cn } from "@/lib/utils";
 
 export type TileKind =
@@ -17,29 +28,34 @@ export type TileKind =
   | "slack"
   | "email";
 
-/** Each block kind has a two-letter mark, like an element in a periodic table. */
-export const TILES: Record<TileKind, { symbol: string; name: string; className: string }> = {
-  project: { symbol: "Pj", name: "Project", className: "tile-project" },
-  github: { symbol: "Gh", name: "GitHub", className: "tile-github" },
-  gitlab: { symbol: "Gl", name: "GitLab", className: "tile-gitlab" },
-  docker: { symbol: "Dk", name: "Docker image", className: "tile-docker" },
-  compose: { symbol: "Cp", name: "Compose", className: "tile-compose" },
-  postgres: { symbol: "Pg", name: "PostgreSQL", className: "tile-postgres" },
-  mysql: { symbol: "My", name: "MySQL", className: "tile-mysql" },
-  mariadb: { symbol: "Ma", name: "MariaDB", className: "tile-mariadb" },
-  mongo: { symbol: "Mo", name: "MongoDB", className: "tile-mongo" },
-  redis: { symbol: "Rd", name: "Redis", className: "tile-redis" },
-  libsql: { symbol: "Ls", name: "libSQL", className: "tile-libsql" },
-  backup: { symbol: "S3", name: "S3 backups", className: "tile-backup" },
-  discord: { symbol: "Dc", name: "Discord", className: "tile-notify" },
-  slack: { symbol: "Sl", name: "Slack", className: "tile-notify" },
-  email: { symbol: "Em", name: "Email", className: "tile-notify" },
+type Tile = { name: string } & (
+  | { tech: TechName; glyph?: undefined; className?: undefined }
+  | { tech?: undefined; glyph: LucideIcon; className: string }
+);
+
+/** A technology has its Devicon logo. A block kind without a brand has a lucide glyph on a tinted tile. */
+export const TILES: Record<TileKind, Tile> = {
+  project: { name: "Project", glyph: FolderKanban, className: "tile-project" },
+  github: { name: "GitHub", tech: "github" },
+  gitlab: { name: "GitLab", tech: "gitlab" },
+  docker: { name: "Docker image", tech: "docker" },
+  compose: { name: "Compose", glyph: Layers, className: "tile-compose" },
+  postgres: { name: "PostgreSQL", tech: "postgresql" },
+  mysql: { name: "MySQL", tech: "mysql" },
+  mariadb: { name: "MariaDB", tech: "mariadb" },
+  mongo: { name: "MongoDB", tech: "mongodb" },
+  redis: { name: "Redis", tech: "redis" },
+  libsql: { name: "libSQL", glyph: Database, className: "tile-libsql" },
+  backup: { name: "S3 backups", glyph: HardDriveUpload, className: "tile-backup" },
+  discord: { name: "Discord", glyph: MessageCircle, className: "tile-notify" },
+  slack: { name: "Slack", tech: "slack" },
+  email: { name: "Email", glyph: Mail, className: "tile-notify" },
 };
 
 const SIZES = {
-  sm: "size-6 rounded-sm text-xs",
-  md: "size-8 rounded-md text-sm",
-  lg: "size-11 rounded-lg text-base",
+  sm: { box: "size-6 rounded-sm", icon: "size-4" },
+  md: { box: "size-8 rounded-md", icon: "size-5" },
+  lg: { box: "size-11 rounded-lg", icon: "size-7" },
 };
 
 /** A decorative mark. The text next to it must name the kind, so screen readers skip the tile. */
@@ -53,18 +69,24 @@ export function ElementTile({
   className?: string;
 }) {
   const tile = TILES[kind];
+  const Glyph = tile.glyph;
   return (
     <span
       aria-hidden="true"
       title={tile.name}
+      data-tile={kind}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center tile font-heading font-semibold tracking-tight font-semi-expanded select-none",
-        tile.className,
-        SIZES[size],
+        "inline-flex shrink-0 items-center justify-center select-none",
+        Glyph ? cn("tile", tile.className) : "border bg-card",
+        SIZES[size].box,
         className,
       )}
     >
-      {tile.symbol}
+      {Glyph ? (
+        <Glyph aria-hidden="true" className={SIZES[size].icon} strokeWidth={1.75} />
+      ) : (
+        tile.tech && <TechIcon name={tile.tech} className={SIZES[size].icon} />
+      )}
     </span>
   );
 }
