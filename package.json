@@ -1,10 +1,12 @@
 {
   "name": "terraform-dokploy-starter",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && bun run llms:full",
+    "llms:full": "bun scripts/write-llms-full.ts dist",
     "preview": "vite preview",
     "presets:check": "bun scripts/write-presets.ts .presets && for d in .presets/*/; do (cd \"$d\" && terraform init -backend=false -input=false -no-color > /dev/null && terraform validate -no-color && terraform fmt -check -diff -no-color) || exit 1; done",
     "schema:fetch": "bun scripts/fetch-schema.ts",

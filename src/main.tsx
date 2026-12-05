@@ -1,3 +1,5 @@
+// oxlint-disable-next-line import/no-unassigned-import -- The Zod setting must run before the other modules.
+import "@/lib/zod-config";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

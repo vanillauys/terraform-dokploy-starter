@@ -168,6 +168,13 @@
   grid-template-rows: minmax(0, 1fr) auto;
 }
 
+/* The static content in index.html, for clients without JavaScript. React replaces it. */
+@utility noscript-only {
+  @media (scripting: enabled) {
+    display: none;
+  }
+}
+
 /* The display face at its expanded width. */
 @utility font-expanded {
   font-stretch: 125%;
