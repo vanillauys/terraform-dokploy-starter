@@ -9,6 +9,10 @@ docs
 Dockerfile
 .dockerignore
 .presets
+test-results
+playwright-report
+.terraform-plugins
+e2e
 .claude
 .serena
 .tanstack

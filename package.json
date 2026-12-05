@@ -11,6 +11,7 @@
     "presets:check": "bun scripts/write-presets.ts .presets && for d in .presets/*/; do (cd \"$d\" && terraform init -backend=false -input=false -no-color > /dev/null && terraform validate -no-color && terraform fmt -check -diff -no-color) || exit 1; done",
     "schema:fetch": "bun scripts/fetch-schema.ts",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "check": "tsc --noEmit",
     "lint": "oxlint --deny-warnings",
     "fmt": "oxfmt",
@@ -37,6 +38,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.2",
     "@shadcn/lint": "^0.2.5",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-router-devtools": "^1.167.5",

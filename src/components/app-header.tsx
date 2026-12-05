@@ -54,7 +54,7 @@ export function AppHeader({
         </div>
         <nav
           aria-label="Settings and links"
-          className="flex items-center gap-1 max-sm:w-full max-sm:justify-between sm:gap-2"
+          className="flex flex-wrap items-center gap-1 max-sm:w-full max-sm:justify-between sm:gap-2"
         >
           <div className="flex items-center gap-2">
             <label
