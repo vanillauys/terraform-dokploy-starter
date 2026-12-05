@@ -163,6 +163,11 @@
   }
 }
 
+/* The desktop page: the files fill the first row, and the export bar takes the space it needs. */
+@utility grid-rows-main {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
 /* The display face at its expanded width. */
 @utility font-expanded {
   font-stretch: 125%;
