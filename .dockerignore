@@ -9,3 +9,7 @@ docs
 Dockerfile
 .dockerignore
 .presets
+.claude
+.serena
+.tanstack
+.playwright-mcp
