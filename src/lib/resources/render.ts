@@ -20,7 +20,14 @@ import {
 } from "@/lib/hcl";
 import type { ProviderSchema } from "@/lib/schema";
 
-import type { AttrValue, Attributes, ExtraResource, RefTarget, ResourceMode } from "./model";
+import {
+  type AttrValue,
+  type Attributes,
+  DANGLING_INDEX,
+  type ExtraResource,
+  type RefTarget,
+  type ResourceMode,
+} from "./model";
 import {
   PRESET_MANAGED,
   type PresetObject,
@@ -55,6 +62,17 @@ export interface GenerateOptions {
   schema?: ProviderSchema | undefined;
   /** The generator adds each problem that it finds to this list. */
   problems?: Problem[] | undefined;
+  /**
+   * The generator writes the address of each block that a reference can point to, keyed by
+   * `refTargetKey`, for example `application:0` to `dokploy_application.web`. The production
+   * environment maps to `dokploy_project.main`, which holds `production_environment_id`.
+   */
+  targets?: Map<string, string> | undefined;
+}
+
+/** True for the problem of a required attribute that the config does not set yet. */
+export function isMissingRequired(problem: Problem): boolean {
+  return problem.message.endsWith(". The provider requires it.");
 }
 
 const DATABASE_TYPES = new Set([
@@ -145,8 +163,11 @@ function presetBlocks(s: PresetScan, preset: PresetObject): Block[] {
   }
 }
 
-function presetTarget(b: Block | undefined, what: string): Target | string {
-  if (b === undefined) return `The config has no ${what}.`;
+function presetTarget(b: Block | undefined, what: string, index?: number): Target | string {
+  if (b === undefined) {
+    if (index === DANGLING_INDEX) return `The linked ${what} was removed. Pick another target.`;
+    return `The config has no ${what}${index === undefined ? "" : ` ${index + 1}`}.`;
+  }
   return {
     address: addressOf(b),
     type: b.labels[0] ?? "",
@@ -216,6 +237,7 @@ class Renderer {
   readonly #schema: ProviderSchema;
   readonly #problems: Problem[];
   readonly #scan: PresetScan;
+  readonly #targets: Map<string, string> | undefined;
   readonly #extras = new Map<string, Extra>();
   /** For each resource key, the keys that it reaches through references. */
   readonly #reach = new Map<string, Set<string>>();
@@ -226,7 +248,9 @@ class Renderer {
     schema: ProviderSchema,
     problems: Problem[],
     presetItems: BodyItem[],
+    targets: Map<string, string> | undefined,
   ) {
+    this.#targets = targets;
     this.#config = config;
     this.#ctx = ctx;
     this.#schema = schema;
@@ -272,6 +296,7 @@ class Renderer {
         const address =
           mode === "data" ? `data.${resource.type}.${label}` : `${resource.type}.${label}`;
         target = { address, type: resource.type, mode };
+        this.#targets?.set(`resource:${resource.key}`, address);
       }
       this.#extras.set(resource.key, { resource, index, target });
     });
@@ -602,15 +627,15 @@ class Renderer {
         }
         return presetTarget(s.find("dokploy_environment.dev"), "dev environment");
       case "application":
-        return presetTarget(s.applications[target.index], `application ${target.index + 1}`);
+        return presetTarget(s.applications[target.index], "application", target.index);
       case "compose":
-        return presetTarget(s.composes[target.index], `compose service ${target.index + 1}`);
+        return presetTarget(s.composes[target.index], "compose service", target.index);
       case "database":
-        return presetTarget(s.databases[target.index], `database ${target.index + 1}`);
+        return presetTarget(s.databases[target.index], "database", target.index);
       case "destination":
         return presetTarget(s.find("dokploy_destination.main"), "backup destination");
       case "notification":
-        return presetTarget(s.notifications[target.index], `notification ${target.index + 1}`);
+        return presetTarget(s.notifications[target.index], "notification", target.index);
       case "github":
         return presetTarget(s.find("data.dokploy_github_provider.main"), "GitHub provider");
       case "gitlab":
@@ -719,6 +744,24 @@ function presence(items: readonly (BodyItem | ObjectItem)[], path: string[]): Pr
   return found.value.kind === "object" ? presence(found.value.body, rest) : { set: false };
 }
 
+/** Writes the address of each preset block that a reference can point to. */
+function presetAddresses(s: PresetScan, out: Map<string, string>) {
+  const put = (key: string, b: Block | undefined) => {
+    if (b !== undefined) out.set(key, addressOf(b));
+  };
+  const project = s.find("dokploy_project.main");
+  put("project", project);
+  put("environment:production", project);
+  put("environment:dev", s.find("dokploy_environment.dev"));
+  put("destination", s.find("dokploy_destination.main"));
+  put("github", s.find("data.dokploy_github_provider.main"));
+  put("gitlab", s.find("dokploy_gitlab_provider.main"));
+  s.applications.forEach((b, i) => put(`application:${i}`, b));
+  s.composes.forEach((b, i) => put(`compose:${i}`, b));
+  s.databases.forEach((b, i) => put(`database:${i}`, b));
+  s.notifications.forEach((b, i) => put(`notification:${i}`, b));
+}
+
 /**
  * Writes the extra resources of a config, and merges the extra attributes of the preset objects into
  * the preset blocks. `presetItems` holds the blocks of the preset files; the function changes them in
@@ -731,6 +774,7 @@ export function resourcesFile(
   options: GenerateOptions,
 ): BodyItem[] {
   const problems = options.problems ?? [];
+  if (options.targets !== undefined) presetAddresses(scan(presetItems), options.targets);
   const hasExtras =
     config.resources.length > 0 ||
     presetObjects(config).some((o) => Object.keys(presetObjectExtra(config, o) ?? {}).length > 0);
@@ -747,7 +791,14 @@ export function resourcesFile(
     return [];
   }
   if (!hasExtras) return [];
-  const renderer = new Renderer(config, ctx, options.schema, problems, presetItems);
+  const renderer = new Renderer(
+    config,
+    ctx,
+    options.schema,
+    problems,
+    presetItems,
+    options.targets,
+  );
   renderer.prepare();
   renderer.mergePresetExtras();
   return renderer.extraBlocks();
