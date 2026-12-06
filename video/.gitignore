@@ -1,0 +1,9 @@
+node_modules
+# Generated media and data. Run `bun run all` to make them again.
+out/
+public/voice/
+public/recordings/
+public/timeline.json
+.cache/
+.env
+!.env.tpl
