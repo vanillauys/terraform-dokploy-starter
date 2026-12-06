@@ -91,6 +91,43 @@ describe("generate", () => {
     expect(versions).toContain('required_version = ">= 1.11"');
   });
 
+  it("names each file after its domain, in a fixed order", () => {
+    const full = PRESETS.find((p) => p.id === "full-stack")?.config ?? DEFAULT_CONFIG;
+    expect(generate(full).map((f) => f.path)).toEqual([
+      "versions.tf",
+      "provider.tf",
+      "variables.tf",
+      "project.tf",
+      "services.tf",
+      "databases.tf",
+      "backups.tf",
+      "notifications.tf",
+      "terraform.tfvars.example",
+      "README.md",
+    ]);
+    expect(generate(DEFAULT_CONFIG).map((f) => f.path)).toEqual([
+      "versions.tf",
+      "provider.tf",
+      "variables.tf",
+      "project.tf",
+      "terraform.tfvars.example",
+      "README.md",
+    ]);
+  });
+
+  it("puts the applications before the compose services in services.tf", () => {
+    const full = PRESETS.find((p) => p.id === "full-stack")?.config ?? DEFAULT_CONFIG;
+    const files = generate(full);
+    const services = files.find((f) => f.path === "services.tf")?.content ?? "";
+    const lastApp = services.lastIndexOf('resource "dokploy_application"');
+    const firstCompose = services.indexOf('resource "dokploy_compose"');
+    expect(lastApp).toBeGreaterThan(-1);
+    expect(firstCompose).toBeGreaterThan(lastApp);
+    const project = files.find((f) => f.path === "project.tf")?.content ?? "";
+    expect(project).toContain('data "dokploy_github_provider" "main" {');
+    expect(project).toContain('resource "dokploy_gitlab_provider" "main" {');
+  });
+
   it("is deterministic", () => {
     for (const { config } of PRESETS) expect(generate(config)).toEqual(generate(config));
   });

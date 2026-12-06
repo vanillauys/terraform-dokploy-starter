@@ -51,7 +51,7 @@ test.describe("presets", () => {
       await expect(page.getByRole("tablist", { name: "Files" }).getByRole("tab")).toHaveText(
         files.map((f) => f.path),
       );
-      await expectPreview(page, fileOf(preset.config, "main.tf"));
+      await expectPreview(page, fileOf(preset.config, "project.tf"));
       await expect.poll(() => decodeConfig(searchOf(page))).toEqual(preset.config);
       await expect(page.getByTestId("announcer")).toHaveText(`Loaded the preset ${preset.title}.`);
     });
@@ -69,7 +69,7 @@ test.describe("presets", () => {
     await page.goBack();
     await expect(page.getByTestId("preset-status")).toHaveText(`Preset: ${first.title}`);
     await expect(presetButton(page, first.title)).toHaveAttribute("aria-pressed", "true");
-    await expectPreview(page, fileOf(first.config, "main.tf"));
+    await expectPreview(page, fileOf(first.config, "project.tf"));
 
     await page.goBack();
     await expect(page.getByTestId("preset-status")).toHaveText("Custom config");

@@ -39,8 +39,10 @@ To make a link without the page: write the JSON of the fields that you change, c
 - `versions.tf`: `required_version = ">= 1.11"` and the provider pin `~> <major>.<minor>`.
 - `provider.tf`: the provider block with the `dokploy_endpoint` and `dokploy_api_key` variables.
 - `variables.tf`: each input. Each secret is `sensitive` and `ephemeral`, and feeds a write-only `*_wo` argument with a `*_wo_version`.
-- `main.tf`: the project and the `dev` environment.
-- `applications.tf`, `compose.tf`, `databases.tf`, `backups.tf`, `notifications.tf`: only when the config has that block.
+- `project.tf`: the project, the `dev` environment, the GitHub App data source, and the GitLab provider.
+- `services.tf`: the applications first, then the compose services, each with its domain.
+- `databases.tf`, `backups.tf`, `notifications.tf`.
+- A file other than the first four is there only when the config has that part.
 - `terraform.tfvars.example` and `README.md`.
 
 ## Docs

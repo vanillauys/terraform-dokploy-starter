@@ -220,7 +220,7 @@ function Configurer() {
   const deferred = useDeferredValue(config);
   const files = useMemo(() => generate(deferred), [deferred]);
   const summary = useMemo(() => summarize(files), [files]);
-  const [activePath, setActivePath] = useState("main.tf");
+  const [activePath, setActivePath] = useState("project.tf");
   const [copyState, setCopyState] = useState<CopyState>("idle");
   const [view, setView] = useState<"form" | "preview">("form");
   const [helpOpen, setHelpOpen] = useState(false);

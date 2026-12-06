@@ -48,7 +48,7 @@ test.describe("preview", () => {
 
   test("copy puts the file text in the clipboard", async ({ page }) => {
     await open(page, FULL_STACK);
-    for (const path of ["main.tf", "applications.tf", "README.md"]) {
+    for (const path of ["project.tf", "services.tf", "README.md"]) {
       const file = generate(FULL_STACK).find((f) => f.path === path);
       if (!file) throw new Error(`No ${path}`);
       await page.getByRole("tab", { name: path, exact: true }).click();
@@ -60,9 +60,11 @@ test.describe("preview", () => {
 
   test("the copy button shows Copied for 2 seconds", async ({ page }) => {
     await open(page);
-    await page.getByRole("button", { name: "Copy main.tf", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Copied main.tf", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Copy main.tf", exact: true })).toBeVisible({
+    await page.getByRole("button", { name: "Copy project.tf", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Copied project.tf", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copy project.tf", exact: true })).toBeVisible({
       timeout: 4000,
     });
   });
@@ -73,11 +75,11 @@ test.describe("preview", () => {
         Promise.reject(new DOMException("No", "NotAllowedError"));
     });
     await open(page);
-    await page.getByRole("button", { name: "Copy main.tf", exact: true }).click();
+    await page.getByRole("button", { name: "Copy project.tf", exact: true }).click();
     await expect(page.getByTestId("copy-file")).toContainText("Select and copy");
     await expect(page.getByRole("alert").filter({ hasText: "clipboard is blocked" })).toBeVisible();
     const selected = await page.evaluate(() => window.getSelection()?.toString() ?? "");
-    const main = generate(DEFAULT_CONFIG).find((f) => f.path === "main.tf");
+    const main = generate(DEFAULT_CONFIG).find((f) => f.path === "project.tf");
     expect(selected.trim()).toBe(main?.content.trim());
   });
 

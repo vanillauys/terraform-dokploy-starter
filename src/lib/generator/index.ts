@@ -61,9 +61,8 @@ export function generate(config: Config): GeneratedFile[] {
 
   const databases = databasesFile(config, ctx);
   const tf: [string, BodyItem[]][] = [
-    ["main.tf", projectFile(config, ctx)],
-    ["applications.tf", applicationsFile(config, ctx)],
-    ["compose.tf", composeFile(config, ctx)],
+    ["project.tf", projectFile(config, ctx)],
+    ["services.tf", [...applicationsFile(config, ctx), ...composeFile(config, ctx)]],
     ["databases.tf", databases.items],
     ["backups.tf", backupsFile(config, ctx, databases.resources)],
     ["notifications.tf", notificationsFile(config, ctx)],

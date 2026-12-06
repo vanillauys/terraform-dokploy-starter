@@ -44,7 +44,7 @@ const LISTS: ListCase[] = [
   {
     kind: "application",
     list: "Applications",
-    file: "applications.tf",
+    file: "services.tf",
     addLabel: "From GitHub",
     item: {
       ...Application.parse({}),
@@ -56,7 +56,7 @@ const LISTS: ListCase[] = [
   {
     kind: "compose service",
     list: "Compose services",
-    file: "compose.tf",
+    file: "services.tf",
     addLabel: "Inline file",
     item: { ...Compose.parse({}), source: RawSource.parse({ type: "raw" }) },
     key: "composes",
@@ -84,11 +84,11 @@ function withItems(key: ListCase["key"], items: ListCase["item"][]): Config {
 }
 
 test.describe("form", () => {
-  test("the project name shows in main.tf", async ({ page }) => {
+  test("the project name shows in project.tf", async ({ page }) => {
     await open(page);
     await field(page, "Project name").fill("acme-prod");
     const config = { ...DEFAULT_CONFIG, project: { ...DEFAULT_CONFIG.project, name: "acme-prod" } };
-    await expectPreview(page, fileOf(config, "main.tf"));
+    await expectPreview(page, fileOf(config, "project.tf"));
     await expect(page.getByTestId("code-region")).toContainText('name        = "acme-prod"');
     await expectConfig(page, config);
   });
@@ -100,7 +100,7 @@ test.describe("form", () => {
     const name = field(page, "Project name");
     await name.fill("acme");
     const valid = { ...DEFAULT_CONFIG, project: { ...DEFAULT_CONFIG.project, name: "acme" } };
-    await expectPreview(page, fileOf(valid, "main.tf"));
+    await expectPreview(page, fileOf(valid, "project.tf"));
 
     await name.fill("-acme!");
     await name.blur();
@@ -108,7 +108,7 @@ test.describe("form", () => {
     await expect(name).toHaveAttribute("aria-invalid", "true");
     await expect(page.locator("#project-name-error")).toHaveText(/Use letters, digits/);
     await expect(name).toHaveAccessibleDescription(/Use letters, digits/);
-    await expectPreview(page, fileOf(valid, "main.tf"));
+    await expectPreview(page, fileOf(valid, "project.tf"));
     await expectConfig(page, valid);
 
     await name.fill("acme-2");
@@ -254,10 +254,10 @@ test.describe("form", () => {
       "aria-selected",
       "true",
     );
-    await selectFile(page, "main.tf");
+    await selectFile(page, "project.tf");
     await expectPreview(
       page,
-      fileOf({ ...config, backups: { ...config.backups, enabled: false } }, "main.tf"),
+      fileOf({ ...config, backups: { ...config.backups, enabled: false } }, "project.tf"),
     );
   });
 
@@ -271,7 +271,7 @@ test.describe("form", () => {
     await dev.click();
     await expect(dev).not.toBeChecked();
     const config = { ...DEFAULT_CONFIG, project: { ...DEFAULT_CONFIG.project, dev: false } };
-    await expectPreview(page, fileOf(config, "main.tf"));
+    await expectPreview(page, fileOf(config, "project.tf"));
     await expect(page.getByTestId("code-region")).not.toContainText("dokploy_environment");
     await expect(page.getByTestId("section-project")).toContainText(
       "One project with a production environment.",

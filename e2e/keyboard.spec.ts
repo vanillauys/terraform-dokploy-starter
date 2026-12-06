@@ -143,18 +143,18 @@ test.describe("keyboard", () => {
 
     await page.keyboard.press("c");
     await expect(page.getByTestId("copy-file")).toContainText("Copied");
-    const main = generate(FULL_STACK).find((f) => f.path === "main.tf");
+    const main = generate(FULL_STACK).find((f) => f.path === "project.tf");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(main?.content);
   });
 
   test("] and [ step through the files, and 1 to 9 pick a file", async ({ page }) => {
     await open(page, FULL_STACK);
-    await expect(selectedTab(page)).toHaveText("main.tf");
+    await expect(selectedTab(page)).toHaveText("project.tf");
     await page.keyboard.press("]");
-    await expect(selectedTab(page)).toHaveText(FILES[FILES.indexOf("main.tf") + 1] ?? "");
+    await expect(selectedTab(page)).toHaveText(FILES[FILES.indexOf("project.tf") + 1] ?? "");
     await page.keyboard.press("[");
     await page.keyboard.press("[");
-    await expect(selectedTab(page)).toHaveText(FILES[FILES.indexOf("main.tf") - 1] ?? "");
+    await expect(selectedTab(page)).toHaveText(FILES[FILES.indexOf("project.tf") - 1] ?? "");
     await page.keyboard.press("1");
     await page.keyboard.press("[");
     await expect(selectedTab(page)).toHaveText(FILES.at(-1) ?? "");
@@ -204,7 +204,7 @@ test.describe("keyboard", () => {
     await name.press("End");
     await page.keyboard.type("s]2?d");
     await expect(name).toHaveValue("full-stacks]2?d");
-    await expect(selectedTab(page)).toHaveText("main.tf");
+    await expect(selectedTab(page)).toHaveText("project.tf");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
     await focusBody(page);
@@ -220,7 +220,7 @@ test.describe("keyboard", () => {
     await page.keyboard.press("2");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(selectedTab(page)).toHaveText("main.tf");
+    await expect(selectedTab(page)).toHaveText("project.tf");
   });
 
   test("the theme group and the file tabs work with the arrow keys", async ({ page }) => {
@@ -239,7 +239,7 @@ test.describe("keyboard", () => {
     await page.keyboard.press("Enter");
     await expect(page.locator("html")).toHaveClass(/\blight\b/);
 
-    const main = page.getByRole("tab", { name: "main.tf", exact: true });
+    const main = page.getByRole("tab", { name: "project.tf", exact: true });
     await main.focus();
     await page.keyboard.press("ArrowRight");
     const next = page.getByRole("tab", { name: "terraform.tfvars.example", exact: true });

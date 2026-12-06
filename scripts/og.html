@@ -164,7 +164,7 @@
     </div>
     <div class="card">
       <div class="tabs">
-        <span>versions.tf</span><span>main.tf</span><span class="on">databases.tf</span
+        <span>versions.tf</span><span>project.tf</span><span class="on">databases.tf</span
         ><span>variables.tf</span>
       </div>
       <pre><span class="l"><span class="k">resource</span> <span class="s">"dokploy_postgres"</span> <span class="s">"app_db"</span> {</span><span class="l">  name           = <span class="s">"app-db"</span></span><span class="l">  environment_id = dokploy_project.main.production_environment_id</span><span class="l">  database_name  = <span class="s">"app"</span></span><span class="l">  database_user  = <span class="s">"app"</span></span><span class="l"> </span><span class="l">  database_password_wo         = var.postgres_app_db_password</span><span class="l">  database_password_wo_version = <span class="n">1</span></span><span class="l">}</span></pre>

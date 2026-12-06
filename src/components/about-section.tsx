@@ -19,10 +19,13 @@ const FILES = [
   { path: "versions.tf", text: "Terraform 1.11 or later and the provider version." },
   { path: "provider.tf", text: "The endpoint and the API key of your Dokploy server." },
   { path: "variables.tf", text: "Each input. Each secret is sensitive and ephemeral." },
-  { path: "main.tf", text: "The project and its dev environment." },
   {
-    path: "applications.tf, compose.tf, databases.tf, backups.tf, notifications.tf",
-    text: "One file for each kind of block. A file is there only when the config has that block.",
+    path: "project.tf",
+    text: "The project, its dev environment, and the Git providers that the services use.",
+  },
+  {
+    path: "services.tf, databases.tf, backups.tf, notifications.tf",
+    text: "One file for each part of the build. A file is there only when the config has that part.",
   },
   { path: "terraform.tfvars.example", text: "A template for the variable values." },
   { path: "README.md", text: "What the files create, the secrets, and the commands." },

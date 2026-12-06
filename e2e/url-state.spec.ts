@@ -28,7 +28,7 @@ test.describe("URL state", () => {
     await page.reload();
     await expect(page.getByLabel("Project name", { exact: true })).toHaveValue("reload-me");
     await expect(page.getByRole("switch", { name: "Back up databases to S3" })).not.toBeChecked();
-    await expectPreview(page, fileOf(expected, "main.tf"));
+    await expectPreview(page, fileOf(expected, "project.tf"));
     expect(decodeConfig(searchOf(page))).toEqual(expected);
   });
 
@@ -79,7 +79,7 @@ test.describe("URL state", () => {
       await page.goto(`/?c=${encodeURIComponent(value)}`);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(page.getByLabel("Project name", { exact: true })).toHaveValue("my-project");
-      await expectPreview(page, fileOf(DEFAULT_CONFIG, "main.tf"));
+      await expectPreview(page, fileOf(DEFAULT_CONFIG, "project.tf"));
       await expect(page.getByRole("alert")).toHaveCount(0);
     });
   }
@@ -110,7 +110,7 @@ test.describe("URL state", () => {
       `1.${"A".repeat(25_000)}`,
     );
     await expect(page.getByLabel("Project name", { exact: true })).toHaveValue("my-project");
-    await expectPreview(page, fileOf(DEFAULT_CONFIG, "main.tf"));
+    await expectPreview(page, fileOf(DEFAULT_CONFIG, "project.tf"));
   });
 
   test("a text edit replaces the history entry and a preset adds one", async ({ page }) => {

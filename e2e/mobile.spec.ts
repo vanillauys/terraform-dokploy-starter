@@ -54,7 +54,7 @@ test.describe("mobile layout", () => {
     await expect(filesButton).toHaveAttribute("aria-pressed", "true");
     await expect(codeRegion(page)).toBeVisible();
     await expect(page.getByLabel("Project name", { exact: true })).toBeHidden();
-    await expectPreview(page, fileOf(DEFAULT_CONFIG, "main.tf"));
+    await expectPreview(page, fileOf(DEFAULT_CONFIG, "project.tf"));
 
     await configure.click();
     await expect(page.getByLabel("Project name", { exact: true })).toBeVisible();
