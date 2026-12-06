@@ -12,7 +12,10 @@ export function FilesPending({ count, touch = false }: { count: number; touch?: 
   return (
     <div className="flex flex-col gap-1" data-testid="files-pending">
       <output className="flex items-center gap-2 px-2 pb-1 text-xs font-medium text-muted-foreground">
-        <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
+        <LoaderCircle
+          aria-hidden="true"
+          className="size-3.5 animate-spin motion-reduce:animate-none"
+        />
         Loading the provider schema
       </output>
       <ul className="flex flex-col" aria-hidden="true">
@@ -42,7 +45,10 @@ export function PreviewPending() {
     >
       <div className="flex min-h-12 items-center gap-2 border-b px-3 py-1.5">
         <h2 id="pending-title" className="flex items-center gap-2 text-sm text-muted-foreground">
-          <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+          <LoaderCircle
+            aria-hidden="true"
+            className="size-4 animate-spin motion-reduce:animate-none"
+          />
           <output>Loading the provider schema for the extra resources</output>
         </h2>
       </div>

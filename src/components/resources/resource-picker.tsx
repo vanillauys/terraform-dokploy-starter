@@ -131,7 +131,7 @@ export function ResourcePicker({
               aria-autocomplete="list"
               aria-activedescendant={current === undefined ? undefined : optionId(current)}
               aria-label={`Filter the ${shown.length} ${mode === "data" ? "data sources" : "resource types"}`}
-              placeholder="Search, for example port, mount, or cron"
+              placeholder="Search: port, mount, cron"
               autoComplete="off"
               spellCheck={false}
               value={query}

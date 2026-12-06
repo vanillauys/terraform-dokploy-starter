@@ -176,7 +176,7 @@ export const ResourcesSection = memo(function ResourcesSection({
                   disabled={schema.status !== "ready"}
                   onClick={() => add(type, "resource", true)}
                   data-testid={`resources-suggest-${type.replace(/^dokploy_/, "")}`}
-                  className="group/suggest flex min-h-14 w-full items-center gap-3 rounded-lg border bg-card p-2.5 text-left shadow-xs transition-all duration-200 outline-none hover:-translate-y-0.5 hover:border-ring hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-0 disabled:pointer-events-none disabled:opacity-50"
+                  className="group/suggest flex min-h-14 w-full items-center gap-3 rounded-lg border bg-card p-2.5 text-left shadow-xs transition-all duration-200 outline-none hover:-translate-y-0.5 hover:border-ring hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-0 disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                 >
                   <ResourceIcon type={type} category={typeCategory(type)} />
                   <span className="flex min-w-0 flex-1 flex-col">

@@ -234,7 +234,11 @@ const PresetButton = memo(function PresetButton({
       data-testid="preset-open"
     >
       <LayoutTemplate aria-hidden="true" data-icon="inline-start" />
-      <span data-testid="preset-status" aria-live="polite">
+      <span
+        data-testid="preset-status"
+        aria-live="polite"
+        className="max-w-52 truncate sm:max-w-none"
+      >
         {status}
       </span>
       <ChevronDown aria-hidden="true" data-icon="inline-end" />
@@ -715,7 +719,7 @@ function Configurer() {
                 <div className="flex flex-col gap-4 px-4 pt-5 pb-5 sm:px-6">
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                     <BuilderChain status={status} active={ui.domain} />
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <PresetButton title={activeTitle} onOpen={openPresets} />
                       {undo ? (
                         <div

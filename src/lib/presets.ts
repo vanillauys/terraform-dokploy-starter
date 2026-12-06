@@ -273,14 +273,14 @@ export const PRESETS: Preset[] = [
   },
   {
     id: "app-extras",
-    title: "App with ports, mounts, and a cron",
+    title: "App with extras",
     description:
       "A GitHub app with a port, a volume, a redirect, a nightly schedule, and resource limits.",
     config: appExtras,
   },
   {
     id: "infrastructure",
-    title: "Worker server and registry",
+    title: "Worker server",
     description: "A worker server with its SSH key, a private container registry, and a tag.",
     config: infrastructure,
   },

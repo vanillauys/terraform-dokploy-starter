@@ -120,6 +120,7 @@ test.describe("the resource picker", () => {
 
     await focusBody(page);
     await page.keyboard.press("r");
+    await expect(input).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("resource-picker")).toHaveCount(0);
     await expect(page.getByTestId("resources-add")).toBeFocused();

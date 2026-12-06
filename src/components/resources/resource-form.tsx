@@ -5,7 +5,7 @@ import { useProviderSchema } from "@/hooks/use-provider-schema";
 import type { Problem } from "@/lib/generator";
 import type { AttributeDescription } from "@/lib/resources/describe";
 import type { AttrValue, Attributes, ResourceMode } from "@/lib/resources/model";
-import type { PresetObjectKind } from "@/lib/resources/preset-objects";
+import { PRESET_MANAGED, type PresetObjectKind } from "@/lib/resources/preset-objects";
 
 import { AttributeGroups, RulesNote } from "./attribute-form";
 import { describeCached } from "./describe-cache";
@@ -66,7 +66,14 @@ export function SchemaForm({
       </p>
     );
   }
-  const rules = desc.rules.filter((r) => !preset || r.kind !== "note");
+  // The preset form owns some attributes, so a rule about them is not for "More settings".
+  const managed = new Set(preset === undefined ? [] : PRESET_MANAGED[preset]);
+  const rules = desc.rules.filter(
+    (r) =>
+      preset === undefined ||
+      (r.kind !== "note" &&
+        !("attributes" in r ? r.attributes : [r.attribute]).some((a) => managed.has(a))),
+  );
   const ruleMessages = new Set(rules.map((r) => r.message));
   const broken = new Set(problems.filter((p) => p.path.length === 0).map((p) => p.message));
   const stray = strayProblems(problems, desc.attributes, ruleMessages);
