@@ -15,7 +15,7 @@ import {
   type ExtraResource,
   value as v,
 } from "./model";
-import { isMissingRequired } from "./render";
+import { hasExtras, isMissingRequired } from "./render";
 import { ENUMS } from "./rules";
 import { schemaAttributes, type SchemaAttribute, type SchemaAttributes } from "./tree";
 import { validateConfig } from "./validate";
@@ -127,10 +127,21 @@ describe("generate with extra resources", () => {
     expect(files.get("README.md")).toContain("`postgres_app_db_database_password`");
   });
 
-  it.each(PRESETS.map((p) => [p.id, p.config] as const))(
+  it.each(PRESETS.filter((p) => !hasExtras(p.config)).map((p) => [p.id, p.config] as const))(
     "%s: the schema does not change the preset files",
     (_, config) => {
       expect(generate(config, { schema })).toEqual(generate(config));
+    },
+  );
+
+  it.each(PRESETS.filter((p) => hasExtras(p.config)).map((p) => [p.id, p.config] as const))(
+    "%s: the phase 2 preset gives resources.tf with no problem",
+    (_, config) => {
+      const problems: Problem[] = [];
+      const files = generate(config, { schema, problems });
+      expect(problems).toEqual([]);
+      expect(files.map((f) => f.path)).toContain("resources.tf");
+      expect(generate(config).map((f) => f.path)).not.toContain("resources.tf");
     },
   );
 

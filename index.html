@@ -67,17 +67,19 @@
             "codeRepository": "https://github.com/vanillauys/terraform-dokploy-starter",
             "image": "%SITE_URL%/og.png",
             "featureList": [
-              "Eight presets, from an empty project to a full stack",
+              "Ten presets, from an empty project to a full stack",
               "Projects with production and dev environments",
               "Applications from GitHub, GitLab, or a Docker image, with a domain and HTTPS",
               "Compose stacks from inline YAML, GitHub, or GitLab",
               "Databases: PostgreSQL, MySQL, MariaDB, MongoDB, Redis, and libSQL",
               "S3 backups for the databases",
               "Notifications to Discord, Slack, and email",
+              "Any of the 51 provider resources and 47 data sources, with a form from the provider schema",
+              "References between blocks, input variables, and secret variables for each extra resource",
               "Live HCL preview with a copy button for each file",
               "Zip download of all files",
               "Share link that holds the full config in the URL",
-              "Secrets as sensitive, ephemeral variables with write-only arguments",
+              "Secrets as sensitive variables, ephemeral with write-only arguments where the provider has them",
               "All generation runs in the browser"
             ]
           },
@@ -97,7 +99,7 @@
                 "name": "Where do the secrets go?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "The form never asks for a secret. Each password, token, and API key becomes a sensitive, ephemeral Terraform variable. The files send it to a write-only argument, so Terraform does not keep it in the state or in a saved plan."
+                  "text": "The form never asks for a secret. Each password, token, and API key becomes a sensitive Terraform variable. When the argument has a write-only form, the variable is also ephemeral, and Terraform does not keep the value in the state or in a saved plan. Each secret of the preset parts has a write-only form. Some extra resources have a secret with no write-only form. Terraform keeps those values in the state, and the README lists them."
                 }
               },
               {
@@ -114,6 +116,14 @@
                 "acceptedAnswer": {
                   "@type": "Answer",
                   "text": "No. Terraform cannot create a GitHub App. Connect the GitHub App in Dokploy first. The files find it by its name with a data source. For GitLab, the files create the provider connection."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I add a resource that the parts do not cover?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. The Resources part adds any of the 51 resource types and 47 data sources of the provider, with a form from the provider schema. A value can be a literal, a reference to another block, a variable, or a secret. Each preset item also has More settings for the arguments that its form does not show."
                 }
               },
               {
@@ -152,9 +162,9 @@
             >vanillauys/dokploy</a
           >
           provider. You pick a preset or add the parts of your server (project, services, databases,
-          backups, notifications), and the page shows the files. You can copy each file, download
-          all files as a .zip, or share a link that holds the full config. All generation runs in
-          your browser. No data leaves the page.
+          backups, notifications, and any other resource of the provider), and the page shows the
+          files. You can copy each file, download all files as a .zip, or share a link that holds
+          the full config. All generation runs in your browser. No data leaves the page.
         </p>
         <section class="flex flex-col gap-2">
           <h2 class="font-heading text-xl font-semibold">Presets</h2>
@@ -177,6 +187,14 @@
             </li>
             <li>Notifications: deploy messages to Discord, Slack, and email.</li>
             <li>
+              App with ports, mounts, and a cron: a GitHub app with a port, a volume, a redirect, a
+              nightly schedule, and resource limits.
+            </li>
+            <li>
+              Worker server and registry: a worker server with its SSH key, a private container
+              registry, and a tag.
+            </li>
+            <li>
               Full stack: applications, compose stacks, databases, backups, and notifications.
             </li>
           </ul>
@@ -186,10 +204,11 @@
           <p>
             <code>versions.tf</code>, <code>provider.tf</code>, <code>variables.tf</code>,
             <code>project.tf</code>, one file for each part of the build (<code>services.tf</code>,
-            <code>databases.tf</code>, <code>backups.tf</code>, <code>notifications.tf</code>),
-            <code>terraform.tfvars.example</code>, and <code>README.md</code>. Each secret is a
-            sensitive, ephemeral variable that feeds a write-only argument. The files need Terraform
-            1.11 or later.
+            <code>databases.tf</code>, <code>backups.tf</code>, <code>notifications.tf</code>,
+            <code>resources.tf</code>), <code>terraform.tfvars.example</code>, and
+            <code>README.md</code>. Each secret is a sensitive variable. When its argument is
+            write-only, the variable is also ephemeral, and the state does not keep the value. The
+            README lists each secret that the state keeps. The files need Terraform 1.11 or later.
           </p>
         </section>
         <section class="flex flex-col gap-2">

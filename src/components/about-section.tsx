@@ -3,7 +3,7 @@ import { ArrowUpRight, FileLock2, KeyRound, MonitorSmartphone, Terminal } from "
 const STEPS = [
   {
     title: "Build the parts",
-    text: "Start from a preset or from a project. Then open each part (services, databases, backups, notifications) and add what your server runs.",
+    text: "Start from a preset or from a project. Then open each part (services, databases, backups, notifications, resources) and add what your server runs.",
   },
   {
     title: "Check the files",
@@ -18,13 +18,16 @@ const STEPS = [
 const FILES = [
   { path: "versions.tf", text: "Terraform 1.11 or later and the provider version." },
   { path: "provider.tf", text: "The endpoint and the API key of your Dokploy server." },
-  { path: "variables.tf", text: "Each input. Each secret is sensitive and ephemeral." },
+  {
+    path: "variables.tf",
+    text: "Each input. Each secret is sensitive, and ephemeral when its argument is write-only.",
+  },
   {
     path: "project.tf",
     text: "The project, its dev environment, and the Git providers that the services use.",
   },
   {
-    path: "services.tf, databases.tf, backups.tf, notifications.tf",
+    path: "services.tf, databases.tf, backups.tf, notifications.tf, resources.tf",
     text: "One file for each part of the build. A file is there only when the config has that part.",
   },
   { path: "terraform.tfvars.example", text: "A template for the variable values." },
@@ -38,11 +41,11 @@ const SECURITY = [
   },
   {
     icon: KeyRound,
-    text: "The form never asks for a secret. Each secret becomes a sensitive, ephemeral variable.",
+    text: "The form never asks for a secret. Each secret becomes a sensitive variable.",
   },
   {
     icon: FileLock2,
-    text: "Each secret goes to a write-only argument, so Terraform does not keep it in the state.",
+    text: "A secret with a write-only argument stays out of the state. The README lists each secret that the state keeps.",
   },
   {
     icon: Terminal,
@@ -58,7 +61,7 @@ const FAQ = [
   },
   {
     q: "Where do the secrets go?",
-    a: "The form never asks for a secret. Each password, token, and API key becomes a sensitive, ephemeral Terraform variable. The files send it to a write-only argument, so Terraform does not keep it in the state or in a saved plan.",
+    a: "The form never asks for a secret. Each password, token, and API key becomes a sensitive Terraform variable. When the argument has a write-only form, the variable is also ephemeral, and Terraform does not keep the value in the state or in a saved plan. Each secret of the preset parts has a write-only form. Some extra resources have a secret with no write-only form. Terraform keeps those values in the state, and the README lists them.",
   },
   {
     q: "Which Terraform version do I need?",
@@ -67,6 +70,10 @@ const FAQ = [
   {
     q: "Can the files create the GitHub App?",
     a: "No. Terraform cannot create a GitHub App. Connect the GitHub App in Dokploy first. The files find it by its name with a data source. For GitLab, the files create the provider connection.",
+  },
+  {
+    q: "Can I add a resource that the parts do not cover?",
+    a: "Yes. The Resources part adds any of the 51 resource types and 47 data sources of the provider, with a form from the provider schema. A value can be a literal, a reference to another block, a variable, or a secret. Each preset item also has More settings for the arguments that its form does not show.",
   },
   {
     q: "Is this an official Dokploy tool?",
