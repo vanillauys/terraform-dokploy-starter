@@ -58,6 +58,7 @@ jobs:
       - run: mkdir -p "$TF_PLUGIN_CACHE_DIR"
       - run: bun install --frozen-lockfile
       - run: bun run presets:check
+      - run: bun run resources:check
 
   e2e:
     runs-on: ubuntu-latest
