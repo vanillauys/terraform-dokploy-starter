@@ -151,9 +151,10 @@
             href="https://registry.terraform.io/providers/vanillauys/dokploy/latest"
             >vanillauys/dokploy</a
           >
-          provider. You pick a preset or fill in the form, and the page shows the files. You can
-          copy each file, download all files as a .zip, or share a link that holds the full config.
-          All generation runs in your browser. No data leaves the page.
+          provider. You pick a preset or add the parts of your server (project, services, databases,
+          backups, notifications), and the page shows the files. You can copy each file, download
+          all files as a .zip, or share a link that holds the full config. All generation runs in
+          your browser. No data leaves the page.
         </p>
         <section class="flex flex-col gap-2">
           <h2 class="font-heading text-xl font-semibold">Presets</h2>
@@ -184,11 +185,11 @@
           <h2 class="font-heading text-xl font-semibold">The files</h2>
           <p>
             <code>versions.tf</code>, <code>provider.tf</code>, <code>variables.tf</code>,
-            <code>main.tf</code>, one file for each kind of block (<code>applications.tf</code>,
-            <code>compose.tf</code>, <code>databases.tf</code>, <code>backups.tf</code>,
-            <code>notifications.tf</code>), <code>terraform.tfvars.example</code>, and
-            <code>README.md</code>. Each secret is a sensitive, ephemeral variable that feeds a
-            write-only argument. The files need Terraform 1.11 or later.
+            <code>project.tf</code>, one file for each part of the build (<code>services.tf</code>,
+            <code>databases.tf</code>, <code>backups.tf</code>, <code>notifications.tf</code>),
+            <code>terraform.tfvars.example</code>, and <code>README.md</code>. Each secret is a
+            sensitive, ephemeral variable that feeds a write-only argument. The files need Terraform
+            1.11 or later.
           </p>
         </section>
         <section class="flex flex-col gap-2">

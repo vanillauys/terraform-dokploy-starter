@@ -4,7 +4,7 @@ import { DEFAULT_CONFIG } from "@/lib/config";
 import { generate } from "@/lib/generator";
 import { PRESETS } from "@/lib/presets";
 
-import { codeRegion, expect, open, test } from "./fixtures";
+import { codeRegion, expect, open, openPart, test, tile } from "./fixtures";
 
 const FULL_STACK = PRESETS.find((p) => p.id === "full-stack")?.config ?? DEFAULT_CONFIG;
 const FILES = generate(FULL_STACK).map((f) => f.path);
@@ -17,16 +17,21 @@ const HELP_ROWS: [string, string][] = [
   ["Show the next file", "]"],
   ["Show the previous file", "["],
   // The default config has 6 files, so the keys go from 1 to 6.
-  ["Show file 1 to 9", `1to${generate(DEFAULT_CONFIG).length}`],
-  ["Go to the presets", "p"],
-  ["Go to the form", "e"],
+  ["Show the file with that number", `1to${generate(DEFAULT_CONFIG).length}`],
+  ["Open the next part", "j"],
+  ["Open the previous part", "k"],
+  ["Switch the main area between UI and Code", "u"],
+  ["Switch the side column between Files and Preview", "v"],
+  ["Start from a preset", "p"],
+  ["Go to the open part", "e"],
   ["Go to the file contents", "f"],
   ["Show the keyboard shortcuts", "?"],
   ["Switch the theme", "D"],
 ];
 
-function selectedTab(page: Page) {
-  return page.getByRole("tablist", { name: "Files" }).getByRole("tab", { selected: true });
+/** Waits until the page shows the code of this file. */
+async function expectShown(page: Page, path: string): Promise<void> {
+  await expect(codeRegion(page)).toHaveAttribute("aria-label", `Contents of ${path}`);
 }
 
 /** Moves the focus to the page body, outside each field. */
@@ -39,16 +44,16 @@ async function focusBody(page: Page): Promise<void> {
 test.describe("keyboard", () => {
   test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
-  test("the skip link is the first stop and moves the focus to the form", async ({ page }) => {
+  test("the skip link is the first stop and moves the focus to the builder", async ({ page }) => {
     await open(page);
     await page.keyboard.press("Tab");
-    const skip = page.getByRole("link", { name: "Skip to the form" });
+    const skip = page.getByRole("link", { name: "Skip to the builder" });
     await expect(skip).toBeFocused();
     await expect(skip).toBeInViewport();
     await page.keyboard.press("Enter");
-    await expect(page.locator("#configure")).toBeFocused();
+    await expect(page.getByRole("main", { name: "Builder" })).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(page.getByTestId("preset-project")).toBeFocused();
+    await expect(page.getByTestId("preset-open")).toBeFocused();
   });
 
   test("the tab order reaches each control and each control shows a focus ring", async ({
@@ -77,7 +82,8 @@ test.describe("keyboard", () => {
       }
       return out;
     });
-    expect(expected.length).toBeGreaterThan(30);
+    // The hidden panels are out of the tab order, so the default page has fewer stops.
+    expect(expected.length).toBeGreaterThan(20);
 
     const reached = new Set<number>();
     const noRing: string[] = [];
@@ -143,28 +149,67 @@ test.describe("keyboard", () => {
 
     await page.keyboard.press("c");
     await expect(page.getByTestId("copy-file")).toContainText("Copied");
-    const main = generate(FULL_STACK).find((f) => f.path === "main.tf");
+    const main = generate(FULL_STACK).find((f) => f.path === "project.tf");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(main?.content);
   });
 
   test("] and [ step through the files, and 1 to 9 pick a file", async ({ page }) => {
     await open(page, FULL_STACK);
-    await expect(selectedTab(page)).toHaveText("main.tf");
+    await expectShown(page, "project.tf");
     await page.keyboard.press("]");
-    await expect(selectedTab(page)).toHaveText(FILES[FILES.indexOf("main.tf") + 1] ?? "");
+    await expectShown(page, FILES[FILES.indexOf("project.tf") + 1] ?? "");
     await page.keyboard.press("[");
     await page.keyboard.press("[");
-    await expect(selectedTab(page)).toHaveText(FILES[FILES.indexOf("main.tf") - 1] ?? "");
+    await expectShown(page, FILES[FILES.indexOf("project.tf") - 1] ?? "");
     await page.keyboard.press("1");
     await page.keyboard.press("[");
-    await expect(selectedTab(page)).toHaveText(FILES.at(-1) ?? "");
+    await expectShown(page, FILES.at(-1) ?? "");
     await page.keyboard.press("]");
-    await expect(selectedTab(page)).toHaveText(FILES[0] ?? "");
+    await expectShown(page, FILES[0] ?? "");
     for (let i = 1; i <= 9; i++) {
       await page.keyboard.press(String(i));
-      await expect(selectedTab(page)).toHaveText(FILES[i - 1] ?? "");
+      await expectShown(page, FILES[i - 1] ?? "");
       await expect(page.getByTestId("file-stats")).toContainText(FILES[i - 1] ?? "");
     }
+  });
+
+  test("J and K open the next and the previous part", async ({ page }) => {
+    await open(page);
+    await page.keyboard.press("j");
+    await expect(tile(page, "services")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("announcer")).toHaveText("Opened Services.");
+    await page.keyboard.press("k");
+    await page.keyboard.press("k");
+    await expect(tile(page, "notifications")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("panel-notifications")).toBeVisible();
+    await page.keyboard.press("j");
+    await expect(tile(page, "project")).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("U switches the main area, and V switches the side column", async ({ page }) => {
+    await open(page);
+    await page.keyboard.press("u");
+    await expect(page.getByTestId("mode-code")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("code-view")).toBeVisible();
+    await page.keyboard.press("u");
+    await expect(page.getByTestId("mode-ui")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("preview")).toBeVisible();
+
+    await page.keyboard.press("v");
+    await expect(page.getByTestId("side-files")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("file-list")).toBeVisible();
+    await page.keyboard.press("v");
+    await expect(page.getByTestId("side-preview")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("preview")).toBeVisible();
+  });
+
+  test("a file key in Files mode opens the code", async ({ page }) => {
+    await open(page);
+    await page.keyboard.press("v");
+    await expect(codeRegion(page)).toHaveCount(0);
+    await page.keyboard.press("2");
+    await expect(page.getByTestId("mode-code")).toHaveAttribute("aria-pressed", "true");
+    await expectShown(page, generate(DEFAULT_CONFIG)[1]?.path ?? "");
   });
 
   test("P, E, and F move the focus", async ({ page }) => {
@@ -174,8 +219,17 @@ test.describe("keyboard", () => {
     await focusBody(page);
     await page.keyboard.press("p");
     await expect(page.getByTestId("preset-full-stack")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await focusBody(page);
     await page.keyboard.press("f");
     await expect(codeRegion(page)).toBeFocused();
+
+    await openPart(page, "databases");
+    await focusBody(page);
+    await page.keyboard.press("e");
+    await expect(page.locator("#databases-0-name")).toHaveCount(0);
+    await expect(page.getByTestId("panel-databases").locator(":focus")).toHaveCount(1);
   });
 
   test("P focuses the first preset when no preset is active", async ({ page }) => {
@@ -204,12 +258,12 @@ test.describe("keyboard", () => {
     await name.press("End");
     await page.keyboard.type("s]2?d");
     await expect(name).toHaveValue("full-stacks]2?d");
-    await expect(selectedTab(page)).toHaveText("main.tf");
+    await expectShown(page, "project.tf");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
     await focusBody(page);
     await page.keyboard.press("2");
-    await expect(selectedTab(page)).toHaveText(FILES[1] ?? "");
+    await expectShown(page, FILES[1] ?? "");
     expect(downloads).toBe(0);
   });
 
@@ -220,10 +274,10 @@ test.describe("keyboard", () => {
     await page.keyboard.press("2");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(selectedTab(page)).toHaveText("main.tf");
+    await expectShown(page, "project.tf");
   });
 
-  test("the theme group and the file tabs work with the arrow keys", async ({ page }) => {
+  test("the theme group works with the arrow keys", async ({ page }) => {
     await open(page);
     await page.getByRole("button", { name: "System theme" }).focus();
     await page.keyboard.press("ArrowRight");
@@ -238,25 +292,12 @@ test.describe("keyboard", () => {
     await expect(light).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.locator("html")).toHaveClass(/\blight\b/);
-
-    const main = page.getByRole("tab", { name: "main.tf", exact: true });
-    await main.focus();
-    await page.keyboard.press("ArrowRight");
-    const next = page.getByRole("tab", { name: "terraform.tfvars.example", exact: true });
-    await expect(next).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(next).toHaveAttribute("aria-selected", "true");
-    await page.keyboard.press("Home");
-    await page.keyboard.press("Enter");
-    await expect(selectedTab(page)).toHaveText("versions.tf");
   });
 
   test("the source choice works with the arrow keys", async ({ page }) => {
     await open(page);
-    await page
-      .getByRole("region", { name: "Applications", exact: true })
-      .getByRole("button", { name: "From GitHub" })
-      .click();
+    await openPart(page, "services");
+    await page.getByTestId("applications-add-github").click();
     const source = page.getByRole("group", { name: "Source", exact: true });
     await source.getByRole("button", { name: "GitHub", exact: true }).focus();
     await page.keyboard.press("ArrowRight");

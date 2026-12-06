@@ -3,9 +3,17 @@ import type { Page } from "@playwright/test";
 import { DEFAULT_CONFIG } from "@/lib/config";
 import { generate } from "@/lib/generator";
 import { PRESETS } from "@/lib/presets";
-import { summarize } from "@/lib/summary";
 
-import { codeRegion, expect, expectPreview, fileOf, open, test } from "./fixtures";
+import {
+  choosePreset,
+  codeRegion,
+  expect,
+  expectPreview,
+  fileOf,
+  open,
+  openPart,
+  test,
+} from "./fixtures";
 
 const FULL_STACK = PRESETS.find((p) => p.id === "full-stack")?.config ?? DEFAULT_CONFIG;
 const MIN_TARGET = 44;
@@ -21,51 +29,49 @@ async function expectNoHorizontalScroll(page: Page): Promise<void> {
   ).toBeLessThanOrEqual(size.client);
 }
 
-/** The visible buttons and links that are smaller than the minimum tap target. */
-async function smallTargets(page: Page): Promise<string[]> {
-  return page.evaluate((min) => {
-    const out: string[] = [];
-    for (const el of document.querySelectorAll<HTMLElement>("button, a[href], [role='tab']")) {
-      if (!el.checkVisibility() || el.classList.contains("sr-only")) continue;
-      const box = el.getBoundingClientRect();
-      if (box.width === 0 || box.height === 0) continue;
-      if (box.width >= min && box.height >= min) continue;
-      const name = el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 30) ?? "";
-      out.push(`${name} (${Math.round(box.width)}x${Math.round(box.height)})`);
-    }
-    return out;
-  }, MIN_TARGET);
+/** The bounding box size of an element as "WxH", for a readable failure. */
+async function sizeOf(page: Page, testId: string): Promise<{ w: number; h: number }> {
+  const box = await page.getByTestId(testId).boundingBox();
+  return { w: Math.round(box?.width ?? 0), h: Math.round(box?.height ?? 0) };
 }
 
 test.describe("mobile layout", () => {
-  test("the Configure and Files switch shows one view at a time", async ({ page }) => {
+  test("the Files button opens a sheet with the files and their code", async ({ page }) => {
     await open(page);
-    const nav = page.getByRole("navigation", { name: "View" });
-    const configure = nav.getByRole("button", { name: "Configure" });
-    const filesButton = nav.getByRole("button", { name: /^Files/ });
-    const resources = summarize(generate(DEFAULT_CONFIG)).resources;
+    const files = page.getByTestId("open-files");
+    await expect(files).toHaveAccessibleName(`Files, ${generate(DEFAULT_CONFIG).length} files`);
+    await expect(codeRegion(page)).toHaveCount(0);
 
-    await expect(filesButton).toHaveText(`Files · ${resources} resources`);
-    await expect(configure).toHaveAttribute("aria-pressed", "true");
+    await files.click();
+    const sheet = page.getByRole("dialog", { name: "Your Terraform files" });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByTestId("file-list").getByRole("button")).toHaveCount(
+      generate(DEFAULT_CONFIG).length,
+    );
+    await expect(page.getByTestId("summary-resources").locator("dd")).toBeVisible();
+
+    await sheet.getByTestId("file-tab-project.tf").click();
+    await expectPreview(page, fileOf(DEFAULT_CONFIG, "project.tf"));
+    await sheet.getByRole("button", { name: "All files" }).click();
+    await expect(sheet.getByTestId("file-list")).toBeVisible();
+    await sheet.getByRole("button", { name: "Close the files" }).click();
+    await expect(sheet).toHaveCount(0);
     await expect(page.getByLabel("Project name", { exact: true })).toBeVisible();
-    await expect(codeRegion(page)).toBeHidden();
-
-    await filesButton.click();
-    await expect(filesButton).toHaveAttribute("aria-pressed", "true");
-    await expect(codeRegion(page)).toBeVisible();
-    await expect(page.getByLabel("Project name", { exact: true })).toBeHidden();
-    await expectPreview(page, fileOf(DEFAULT_CONFIG, "main.tf"));
-
-    await configure.click();
-    await expect(page.getByLabel("Project name", { exact: true })).toBeVisible();
-    await expect(codeRegion(page)).toBeHidden();
   });
 
-  test("the files button shows the resource count of the config", async ({ page }) => {
+  test("the tiles scroll in a strip and open one panel", async ({ page }) => {
     await open(page);
-    await page.getByTestId("preset-full-stack").click();
-    const resources = summarize(generate(FULL_STACK)).resources;
-    await expect(page.getByTestId("view-preview")).toHaveText(`Files · ${resources} resources`);
+    const strip = page.getByRole("tablist", { name: "Parts of the build" });
+    const overflow = await strip.evaluate((el) => ({
+      scroll: el.scrollWidth,
+      client: el.clientWidth,
+      snap: getComputedStyle(el).scrollSnapType,
+    }));
+    expect(overflow.scroll).toBeGreaterThan(overflow.client);
+    expect(overflow.snap).toContain("x");
+    await openPart(page, "notifications");
+    await expect(page.getByTestId("tile-notifications")).toBeInViewport();
+    await expectNoHorizontalScroll(page);
   });
 
   test("the bottom bar stays at the bottom of the screen", async ({ page }) => {
@@ -75,10 +81,10 @@ test.describe("mobile layout", () => {
     for (const y of [0, 2000, 100_000]) {
       await page.evaluate((top) => window.scrollTo(0, top), y);
       await expect(download).toBeInViewport();
-      const box = await page.getByRole("navigation", { name: "View" }).boundingBox();
+      const box = await page.getByTestId("export-bar").boundingBox();
       expect(box).not.toBeNull();
-      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThan(height - 40);
-      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(height);
+      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThan(height - 2);
+      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(height + 1);
     }
   });
 
@@ -97,12 +103,15 @@ test.describe("mobile layout", () => {
       await page.setViewportSize({ width, height: 800 });
       await open(page);
       await expectNoHorizontalScroll(page);
-      await page.getByTestId("preset-full-stack").click();
-      await page.getByRole("button", { name: /^web ?, application/ }).click();
-      await page.getByRole("button", { name: /^web-stack ?, compose service/ }).click();
-      await page.getByRole("button", { name: /^ops ?, notification/ }).click();
+      await choosePreset(page, "full-stack");
+      await openPart(page, "services");
+      await page.getByRole("button", { name: /^web, application/ }).click();
+      await page.getByRole("button", { name: /^web-stack, compose service/ }).click();
+      await openPart(page, "notifications");
+      await page.getByRole("button", { name: /^ops, notification/ }).click();
       await expectNoHorizontalScroll(page);
-      await page.getByTestId("view-preview").click();
+      await page.getByTestId("open-files").click();
+      await page.getByTestId("file-tab-services.tf").click();
       await expect(codeRegion(page)).toBeVisible();
       await expectNoHorizontalScroll(page);
     });
@@ -116,31 +125,21 @@ test.describe("mobile layout", () => {
     await expect(page.getByRole("button", { name: "Share the link" })).toBeVisible();
   });
 
-  // Finding: on a phone the primary actions are 32 to 36 px high (Download .zip and Copy link
-  // h-9, the Configure and Files switch h-8). The fix needs a touch size variant in
-  // src/components/ui, which is a design decision. The annotation lists each small target.
-  test.fixme("tap targets of the primary actions are at least 44 px", async ({ page }) => {
-    await open(page);
-    const small = await smallTargets(page);
-    test.info().annotations.push({
-      type: "small tap targets",
-      description: small.length > 0 ? small.join("; ") : "none",
-    });
-    const primary = [
-      page.getByRole("button", { name: /Download \.zip/ }),
-      page.getByRole("button", { name: "Copy link" }),
-      page.getByTestId("view-form"),
-      page.getByTestId("view-preview"),
-    ];
-    const sizes: string[] = [];
-    for (const target of primary) {
-      const box = await target.boundingBox();
-      if (!box || box.height < MIN_TARGET || box.width < MIN_TARGET) {
-        sizes.push(
-          `${await target.innerText()} ${Math.round(box?.width ?? 0)}x${Math.round(box?.height ?? 0)}`,
-        );
+  test("tap targets of the primary actions are at least 44 px", async ({ page }) => {
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await open(page);
+      const small: string[] = [];
+      for (const id of ["download-zip", "copy-link", "open-files", "theme-light", "theme-dark"]) {
+        const { w, h } = await sizeOf(page, id);
+        if (w < MIN_TARGET || h < MIN_TARGET) small.push(`${id} ${w}x${h} at ${width} px`);
       }
+      await page.getByTestId("open-files").click();
+      for (const id of ["sheet-close", "file-tab-project.tf"]) {
+        const { w, h } = await sizeOf(page, id);
+        if (w < MIN_TARGET || h < MIN_TARGET) small.push(`${id} ${w}x${h} at ${width} px`);
+      }
+      expect(small, "primary actions smaller than 44 px").toEqual([]);
     }
-    expect(sizes, "primary actions smaller than 44 px").toEqual([]);
   });
 });

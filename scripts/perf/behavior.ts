@@ -121,8 +121,10 @@ const context = await browser.newContext({
 // Back and forward.
 {
   const page = await open(context);
+  await page.getByTestId("preset-open").click();
   await page.getByTestId("preset-github-app").click();
   await page.waitForTimeout(100);
+  await page.getByTestId("preset-open").click();
   await page.getByTestId("preset-docker-app").click();
   await page.waitForTimeout(300);
   await nameField(page).click();
@@ -175,10 +177,10 @@ const context = await browser.newContext({
   await page.getByTestId("download-zip").click();
   const file = await (await download).path();
   const entries = unzipSync(new Uint8Array(await Bun.file(file).arrayBuffer()));
-  const main = entries["main.tf"];
+  const project = entries["project.tf"];
   check(
     "the zip holds the current state",
-    main !== undefined && strFromU8(main).includes('"my-project-link-zip"'),
+    project !== undefined && strFromU8(project).includes('"my-project-link-zip"'),
   );
   await page.close();
 }

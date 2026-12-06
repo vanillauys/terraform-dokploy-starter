@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { DEFAULT_CONFIG } from "@/lib/config";
 import { PRESETS } from "@/lib/presets";
 
-import { expect, open, test } from "./fixtures";
+import { type Part, expect, open, openPart, test } from "./fixtures";
 
 const FULL_STACK = PRESETS.find((p) => p.id === "full-stack")?.config ?? DEFAULT_CONFIG;
 const THEMES = ["light", "dark"] as const;
@@ -60,14 +60,36 @@ for (const theme of THEMES) {
       await expectNoSeriousViolations(page);
     });
 
-    test("the full-stack preset with a list item open", async ({ page, isMobile }) => {
+    test("the full-stack preset with a list item open", async ({ page }) => {
       await open(page, FULL_STACK);
-      await page.getByRole("button", { name: /^web ?, application/ }).click();
+      await openPart(page, "services");
+      await page.getByRole("button", { name: /^web, application/ }).click();
       await expect(
         page.getByTestId("applications-0").getByLabel("Name", { exact: true }),
       ).toBeVisible();
-      await page.getByRole("switch", { name: "Back up databases to S3" }).scrollIntoViewIfNeeded();
-      if (isMobile) await page.getByTestId("view-form").scrollIntoViewIfNeeded();
+      await expectNoSeriousViolations(page);
+    });
+
+    for (const part of ["databases", "backups", "notifications"] satisfies Part[]) {
+      test(`the full-stack preset with the ${part} part open`, async ({ page }) => {
+        await open(page, FULL_STACK);
+        await openPart(page, part);
+        await expectNoSeriousViolations(page);
+      });
+    }
+
+    test("the Code mode and the Files list", async ({ page, isMobile }) => {
+      test.skip(isMobile, "The mobile layout has no Code mode.");
+      await open(page, FULL_STACK);
+      await page.getByTestId("mode-code").click();
+      await expect(page.getByTestId("code-view")).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
+    test("the preset dialog", async ({ page }) => {
+      await open(page, FULL_STACK);
+      await page.getByTestId("preset-open").click();
+      await expect(page.getByRole("dialog", { name: "Start from a preset" })).toBeVisible();
       await expectNoSeriousViolations(page);
     });
 
@@ -79,10 +101,13 @@ for (const theme of THEMES) {
       await expectNoSeriousViolations(page);
     });
 
-    test("the mobile Files view", async ({ page, isMobile }) => {
-      test.skip(!isMobile, "Only the mobile layout has a Files view.");
+    test("the mobile Files sheet", async ({ page, isMobile }) => {
+      test.skip(!isMobile, "Only the mobile layout has a Files sheet.");
       await open(page, FULL_STACK);
-      await page.getByTestId("view-preview").click();
+      await page.getByTestId("open-files").click();
+      await expect(page.getByTestId("file-list")).toBeVisible();
+      await expectNoSeriousViolations(page);
+      await page.getByTestId("file-tab-services.tf").click();
       await expect(page.getByTestId("code-region")).toBeVisible();
       await expectNoSeriousViolations(page);
     });
@@ -92,15 +117,26 @@ for (const theme of THEMES) {
 test("each form control has an accessible name", async ({ page, isMobile }) => {
   test.skip(isMobile, "The same markup shows on mobile.");
   await open(page, FULL_STACK);
-  const closed = page.locator("button[aria-expanded='false'][id$='-toggle']");
-  while ((await closed.count()) > 0) await closed.first().click();
-  await expect(page.locator("fieldset[hidden]")).toHaveCount(0);
-
-  const snapshot = await page.locator("body").ariaSnapshot();
-  const roles = "textbox|switch|combobox|button|checkbox|spinbutton|tab|radio|link|slider";
-  const unnamed = snapshot
-    .split("\n")
-    .filter((line) => new RegExp(`^\\s*- (${roles})(\\s\\[[^\\]]*\\])*:?$`).test(line));
-  expect(unnamed, "controls without a name").toEqual([]);
+  const unnamed: string[] = [];
+  let snapshot = "";
+  for (const part of ["project", "services", "databases", "backups", "notifications"] as const) {
+    await openPart(page, part);
+    const closed = page
+      .getByTestId(`panel-${part}`)
+      .locator("button[aria-expanded='false'][id$='-toggle']");
+    while ((await closed.count()) > 0) await closed.first().click();
+    await expect(page.getByTestId(`panel-${part}`).locator("fieldset[hidden]")).toHaveCount(0);
+    const text = await page.locator("body").ariaSnapshot();
+    if (part === "project") snapshot = text;
+    unnamed.push(...unnamedIn(text));
+  }
+  expect([...new Set(unnamed)], "controls without a name").toEqual([]);
   expect(snapshot).toContain('- textbox "Project name"');
 });
+
+function unnamedIn(snapshot: string): string[] {
+  const roles = "textbox|switch|combobox|button|checkbox|spinbutton|tab|radio|link|slider";
+  return snapshot
+    .split("\n")
+    .filter((line) => new RegExp(`^\\s*- (${roles})(\\s\\[[^\\]]*\\])*:?$`).test(line));
+}

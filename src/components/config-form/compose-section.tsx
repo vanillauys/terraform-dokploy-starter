@@ -1,11 +1,9 @@
-import { Plus } from "lucide-react";
 import { memo, useCallback } from "react";
 
-import { Button } from "@/components/ui/button";
 import { Compose, ComposeDomain, GitHubSource, GitLabSource, RawSource } from "@/lib/config";
 
 import { ChoiceField, TextAreaField, TextField } from "./fields";
-import { EmptyState, FormSection, ItemCard, type ItemActions, MAX_ITEMS } from "./form-section";
+import { ItemCard, type ItemActions } from "./form-section";
 import { type Update, useListActions } from "./list";
 import { FORMAT } from "./messages";
 import { DomainFields, EnvironmentField, GIT_DEFAULTS, GitFields, toLabel } from "./shared-fields";
@@ -31,21 +29,14 @@ function describe(c: Compose): string {
   return `${c.source.owner}/${c.source.repository} · ${c.composePath}`;
 }
 
-const NEW: { type: Source["type"]; label: string }[] = [
+export const NEW_COMPOSES: { type: Source["type"]; label: string }[] = [
   { type: "raw", label: "Inline file" },
   { type: "github", label: "From GitHub" },
   { type: "gitlab", label: "From GitLab" },
 ];
 
-export const ComposeSection = memo(function ComposeSection({
-  items,
-  devExists,
-  update,
-}: {
-  items: Compose[];
-  devExists: boolean;
-  update: Update;
-}) {
+/** The list actions of the compose services, and `add` for a new one of a source type. */
+export function useComposes(items: Compose[], update: Update, addButtonId: string) {
   const set = useCallback((composes: Compose[]) => update((c) => ({ ...c, composes })), [update]);
   const setItem = useCallback(
     (i: number, item: Compose) =>
@@ -59,62 +50,47 @@ export const ComposeSection = memo(function ComposeSection({
     kind: "compose service",
     nameOf: (c) => c.name,
     rename: (c, name) => ({ ...c, name }),
-    addButtonId: "composes-add-raw",
+    addButtonId,
   });
-  const addButtons = NEW.map((n) => (
-    <Button
-      key={n.type}
-      id={`composes-add-${n.type}`}
-      variant="outline"
-      size="sm"
-      disabled={list.full}
-      onClick={() => {
-        const base = Compose.parse({});
-        list.add({ ...base, source: withSourceType(base.source, n.type) });
-      }}
-      data-testid={`composes-add-${n.type}`}
-    >
-      <Plus aria-hidden="true" data-icon="inline-start" />
-      {n.label}
-    </Button>
-  ));
+  const add = (type: Source["type"]) => {
+    const base = Compose.parse({});
+    list.add({ ...base, source: withSourceType(base.source, type) });
+  };
+  return { list, add, setItem };
+}
 
+export const ComposeList = memo(function ComposeList({
+  items,
+  devExists,
+  added,
+  full,
+  actions,
+  onChange,
+}: {
+  items: Compose[];
+  devExists: boolean;
+  added: number | undefined;
+  full: boolean;
+  actions: ItemActions;
+  onChange: (index: number, item: Compose) => void;
+}) {
   return (
-    <FormSection
-      id="composes"
-      index={3}
-      title="Compose services"
-      summary={
-        items.length === 0
-          ? "Many containers from one compose file."
-          : `${items.length} of ${MAX_ITEMS}. Each one can have a domain.`
-      }
-      actions={items.length > 0 ? addButtons : undefined}
-    >
-      {items.length === 0 ? (
-        <EmptyState actions={addButtons}>
-          A compose service runs a full docker-compose stack. Paste the file here, or point to a
-          file in a GitHub or GitLab repository.
-        </EmptyState>
-      ) : (
-        <ul className="flex flex-col gap-3" aria-label="Compose services">
-          {items.map((c, i) => (
-            <ComposeItem
-              // oxlint-disable-next-line react/no-array-index-key -- The items have no id. The position is the identity.
-              key={i}
-              c={c}
-              index={i}
-              count={items.length}
-              devExists={devExists}
-              canDuplicate={!list.full}
-              defaultOpen={i === list.added || items.length === 1}
-              actions={list.actions}
-              onChange={setItem}
-            />
-          ))}
-        </ul>
-      )}
-    </FormSection>
+    <ul className="flex flex-col gap-3" aria-label="Compose services">
+      {items.map((c, i) => (
+        <ComposeItem
+          // oxlint-disable-next-line react/no-array-index-key -- The items have no id. The position is the identity.
+          key={i}
+          c={c}
+          index={i}
+          count={items.length}
+          devExists={devExists}
+          canDuplicate={!full}
+          defaultOpen={i === added || items.length === 1}
+          actions={actions}
+          onChange={onChange}
+        />
+      ))}
+    </ul>
   );
 });
 

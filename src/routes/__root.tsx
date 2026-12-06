@@ -1,7 +1,7 @@
 import { createRootRoute, type ErrorComponentProps, Link, Outlet } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 
 export const Route = createRootRoute({
   component: Outlet,
@@ -20,7 +20,7 @@ function Message({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function RootError({ error, reset }: ErrorComponentProps) {
+function RootError({ error }: ErrorComponentProps) {
   return (
     <Message title="Something went wrong">
       <p className="text-sm text-muted-foreground">
@@ -30,10 +30,11 @@ function RootError({ error, reset }: ErrorComponentProps) {
         {error instanceof Error ? error.message : String(error)}
       </pre>
       <div className="flex gap-2">
-        <Button render={<Link to="/" search={{}} />} nativeButton={false} onClick={reset}>
+        <a href="/" className={buttonVariants()}>
           Start again
-        </Button>
-        <Button variant="outline" onClick={reset}>
+        </a>
+        {/* The browser keeps a failed import of a route chunk, so only a full reload loads it again. */}
+        <Button variant="outline" onClick={() => window.location.reload()}>
           Try again
         </Button>
       </div>
@@ -47,9 +48,9 @@ function NotFound() {
       <title>Page not found · Dokploy Starter</title>
       <meta name="robots" content="noindex" />
       <p className="text-sm text-muted-foreground">The site has one page: the configurer.</p>
-      <Button render={<Link to="/" />} nativeButton={false}>
+      <Link to="/" className={buttonVariants()}>
         Open the configurer
-      </Button>
+      </Link>
     </Message>
   );
 }

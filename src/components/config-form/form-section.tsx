@@ -118,8 +118,8 @@ export function ItemCard({
           <ElementTile kind={tile} />
           <span className="flex min-w-0 flex-col">
             <span className="truncate text-sm font-medium">
-              {title}
-              <span className="sr-only">, {kind}</span>
+              <span className="sr-only">{`${title}, ${kind}`}</span>
+              <span aria-hidden="true">{title}</span>
             </span>
             <span className="truncate text-xs text-muted-foreground">{meta}</span>
           </span>
@@ -191,6 +191,11 @@ export function move<T>(list: readonly T[], from: number, to: number): T[] {
   const [item] = out.splice(from, 1);
   if (item !== undefined) out.splice(to, 0, item);
   return out;
+}
+
+/** Gives "a" or "an" before a name, for example "an Email notification". */
+export function withArticle(name: string): string {
+  return /^[aeiou]/i.test(name) ? `an ${name}` : `a ${name}`;
 }
 
 /** Moves the focus to an element after React renders it. */

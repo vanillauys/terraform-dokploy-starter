@@ -2,12 +2,12 @@ import { ArrowUpRight, FileLock2, KeyRound, MonitorSmartphone, Terminal } from "
 
 const STEPS = [
   {
-    title: "Pick a preset",
-    text: "Start from a preset or from an empty project. Then add applications, compose stacks, databases, backups, and notifications in the form.",
+    title: "Build the parts",
+    text: "Start from a preset or from a project. Then open each part (services, databases, backups, notifications) and add what your server runs.",
   },
   {
     title: "Check the files",
-    text: "The preview shows each Terraform file and changes while you type. The address bar holds the full config, so you can share the link.",
+    text: "The live preview shows the file of the open part and marks each line that changes while you type. The address bar holds the full config, so you can share the link.",
   },
   {
     title: "Apply the files",
@@ -19,10 +19,13 @@ const FILES = [
   { path: "versions.tf", text: "Terraform 1.11 or later and the provider version." },
   { path: "provider.tf", text: "The endpoint and the API key of your Dokploy server." },
   { path: "variables.tf", text: "Each input. Each secret is sensitive and ephemeral." },
-  { path: "main.tf", text: "The project and its dev environment." },
   {
-    path: "applications.tf, compose.tf, databases.tf, backups.tf, notifications.tf",
-    text: "One file for each kind of block. A file is there only when the config has that block.",
+    path: "project.tf",
+    text: "The project, its dev environment, and the Git providers that the services use.",
+  },
+  {
+    path: "services.tf, databases.tf, backups.tf, notifications.tf",
+    text: "One file for each part of the build. A file is there only when the config has that part.",
   },
   { path: "terraform.tfvars.example", text: "A template for the variable values." },
   { path: "README.md", text: "What the files create, the secrets, and the commands." },
@@ -102,7 +105,7 @@ export function AboutSection() {
             <Heading
               id="about-steps"
               title="How it works"
-              summary="From a preset to a Dokploy server in three steps."
+              summary="From a project to a Dokploy server in three steps."
             />
             <ol className="grid gap-4 md:grid-cols-3">
               {STEPS.map((step, i) => (

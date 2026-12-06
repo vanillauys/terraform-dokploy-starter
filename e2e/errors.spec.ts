@@ -36,18 +36,19 @@ test.describe("error pages", () => {
     problems.length = 0;
   });
 
-  // Bug: Button with render={<Link />} and nativeButton={false} gives the link role="button", so
-  // a screen reader announces a button for a control that opens a page. The fix is in
-  // src/routes/__root.tsx, which the branch feat/seo-meta also changes.
-  test.fixme("the actions that open a page are links", async ({ page }) => {
+  test("the actions that open a page are links", async ({ page, problems }) => {
     await page.goto("/no/such/page");
     await expect(page.getByRole("link", { name: "Open the configurer" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open the configurer" })).toHaveCount(0);
+
+    await page.route("**/assets/routes-*.js", (route) => route.fulfill({ status: 500, body: "" }));
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: "Start again" })).toHaveAttribute("href", "/");
+    await expect(page.getByRole("button", { name: "Start again" })).toHaveCount(0);
+    problems.length = 0;
   });
 
-  // Bug: the browser keeps the failed import of the route chunk, so "Try again" (router reset)
-  // shows the error page again. Only a full reload loads the page. A fix: reload the page in the
-  // error component. That change is in src/routes/__root.tsx, which feat/seo-meta also changes.
-  test.fixme("Try again loads the page after the route chunk loads again", async ({ page }) => {
+  test("Try again loads the page after the route chunk loads again", async ({ page, problems }) => {
     let block = true;
     await page.route("**/assets/routes-*.js", (route) =>
       block ? route.fulfill({ status: 500, body: "" }) : route.fallback(),
@@ -57,5 +58,7 @@ test.describe("error pages", () => {
     block = false;
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Dokploy Starter" })).toBeVisible();
+    // The blocked chunk and the reload cause the expected console errors.
+    problems.length = 0;
   });
 });

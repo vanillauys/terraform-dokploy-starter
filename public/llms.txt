@@ -6,11 +6,14 @@ The app has one page, `/`. The full config lives in the `c` search param, so a U
 
 ### Use the app as an agent
 
-- To open a preset, load `/` and click the preset button. Each preset button has the id `preset-<id>`.
-- To read the files, click a file tab (`data-testid="file-tab-<path>"`) and read the region with `data-testid="code-region"`. The download button is `data-testid="download-zip"`. The copy link button is `data-testid="copy-link"`.
-- Each form field has a stable `id` and the same `data-testid`. A text field also has the same `name`. The id starts with the section and the item index: for example `project-name`, `applications-0-name`, `databases-1-engine`.
-- Each form section has the id `section-<name>`: `project`, `applications`, `composes`, `databases`, `backups`, `notifications`.
-- The shortcuts work when the focus is not in a field: `s` downloads the `.zip`, `l` copies the link, `c` copies the current file, `[` and `]` show the previous and next file, `1` to `9` show a file, `p` goes to the presets, `e` goes to the form, `f` goes to the file contents, `d` switches the theme, `?` shows the shortcut list.
+- The page is a builder. The main area has one tile for each part of the build: `project`, `services`, `databases`, `backups`, `notifications`. Each tile is a tab with `data-testid="tile-<part>"`. A click opens the panel of that part. Only one panel shows at a time.
+- To open a preset, click `data-testid="preset-open"`, then the preset button. Each preset button has the id `preset-<id>`.
+- The side column has the Files list and a live preview. Each file in the list is a button with `data-testid="file-tab-<path>"`. A click shows the file in the code view. Read the code in the region with `data-testid="code-region"`. The download button is `data-testid="download-zip"`. The copy link button is `data-testid="copy-link"`.
+- On a small screen, the button `data-testid="open-files"` opens the file list in a sheet.
+- Each form field has a stable `id` and the same `data-testid`. A text field also has the same `name`. The id starts with the list and the item index: for example `project-name`, `applications-0-name`, `databases-1-engine`. A field is in the DOM after its part was open one time.
+- Each panel section has the id `section-<name>`: `project`, `services` (with `applications` and `composes` inside), `databases`, `backups`, `notifications`.
+- The shortcuts work when the focus is not in a field: `s` downloads the `.zip`, `l` copies the link, `c` copies the current file, `[` and `]` show the previous and next file, `1` to `9` show a file, `j` and `k` open the next and previous part, `u` switches the main area between UI and Code, `v` switches the side column between Files and Preview, `p` opens the presets, `e` goes to the open part, `f` goes to the file contents, `d` switches the theme, `?` shows the shortcut list.
+- The layout (open part, modes, width, file) is in `localStorage` under `dokploy-starter:ui`. The share link does not hold it.
 
 ### The URL format
 
@@ -39,8 +42,10 @@ To make a link without the page: write the JSON of the fields that you change, c
 - `versions.tf`: `required_version = ">= 1.11"` and the provider pin `~> <major>.<minor>`.
 - `provider.tf`: the provider block with the `dokploy_endpoint` and `dokploy_api_key` variables.
 - `variables.tf`: each input. Each secret is `sensitive` and `ephemeral`, and feeds a write-only `*_wo` argument with a `*_wo_version`.
-- `main.tf`: the project and the `dev` environment.
-- `applications.tf`, `compose.tf`, `databases.tf`, `backups.tf`, `notifications.tf`: only when the config has that block.
+- `project.tf`: the project, the `dev` environment, the GitHub App data source, and the GitLab provider.
+- `services.tf`: the applications first, then the compose services, each with its domain.
+- `databases.tf`, `backups.tf`, `notifications.tf`.
+- A file other than the first four is there only when the config has that part.
 - `terraform.tfvars.example` and `README.md`.
 
 ## Docs

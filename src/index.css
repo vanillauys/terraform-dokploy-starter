@@ -163,9 +163,9 @@
   }
 }
 
-/* The desktop page: the files fill the first row, and the export bar takes the space it needs. */
-@utility grid-rows-main {
-  grid-template-rows: minmax(0, 1fr) auto;
+/* The side column in Preview mode. The resize handle writes --side-width. */
+@utility w-side {
+  width: clamp(22.5rem, var(--side-width, 35rem), 50vw);
 }
 
 /* The static content in index.html, for clients without JavaScript. React replaces it. */
@@ -218,6 +218,12 @@
 }
 @utility tile-compose {
   --tile-h: 200;
+}
+@utility tile-services {
+  --tile-h: 200;
+}
+@utility tile-databases {
+  --tile-h: 250;
 }
 @utility tile-project {
   --tile-h: 60;

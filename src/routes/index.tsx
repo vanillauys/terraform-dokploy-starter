@@ -1,5 +1,5 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { RotateCcw } from "lucide-react";
+import { ChevronDown, LayoutTemplate, RotateCcw } from "lucide-react";
 import {
   lazy,
   memo,
@@ -14,29 +14,36 @@ import {
 } from "react";
 
 import { AboutSection } from "@/components/about-section";
-import { AppHeader } from "@/components/app-header";
-import { ApplicationsSection } from "@/components/config-form/applications-section";
+import { AppHeader, ThemeToggle } from "@/components/app-header";
+import { BuilderChain, DomainTiles } from "@/components/builder/domain-tiles";
+import { Welcome } from "@/components/builder/welcome";
 import { BackupsSection } from "@/components/config-form/backups-section";
-import { ComposeSection } from "@/components/config-form/compose-section";
 import { DatabasesSection } from "@/components/config-form/databases-section";
+import { focusLater } from "@/components/config-form/form-section";
 import type { Update } from "@/components/config-form/list";
 import { NotificationsSection } from "@/components/config-form/notifications-section";
 import { ProjectSection, uses } from "@/components/config-form/project-section";
-import { ExportBar, type LinkState } from "@/components/export-bar";
-import { PresetGallery } from "@/components/preset-gallery";
-import { codeRegionId, type CopyState, PreviewPanel } from "@/components/preview/preview-panel";
+import { ServicesSection } from "@/components/config-form/services-section";
+import { ExportActions, LinkFailedNote, type LinkState, SavedPanel } from "@/components/export-bar";
+import { MobileBar, type SheetView } from "@/components/mobile-bar";
+import { CodePane, codeRegionId, type CopyState } from "@/components/preview/code-pane";
+import { type FileEntry, FileList } from "@/components/preview/file-list";
 import { SummaryStrip } from "@/components/preview/summary-strip";
-import { SectionNav } from "@/components/section-nav";
+import { SideColumn } from "@/components/side-column";
 import { Button } from "@/components/ui/button";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { AnnouncerProvider, useAnnounce } from "@/hooks/use-announcer";
+import { useFileChanges } from "@/hooks/use-file-changes";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { ProviderSchemaProvider, useProviderSchema } from "@/hooks/use-provider-schema";
 import { type Shortcut, useShortcuts } from "@/hooks/use-shortcuts";
 import { type Config, DEFAULT_CONFIG } from "@/lib/config";
+import { DOMAIN, DOMAIN_IDS, DOMAINS, type DomainId, domainStatus } from "@/lib/domains";
 import { generate } from "@/lib/generator";
 import { PRESETS } from "@/lib/presets";
 import type { ProviderVersion } from "@/lib/provider-versions";
 import { summarize } from "@/lib/summary";
+import { readUiState, type UiState, writeUiState } from "@/lib/ui-state";
 import { decodeConfig, encodeConfig, SearchParams } from "@/lib/url-state";
 import {
   clearDueEdit,
@@ -46,7 +53,6 @@ import {
   saveDueEdit,
   wroteUrl,
 } from "@/lib/url-sync";
-import { cn } from "@/lib/utils";
 import { zipFiles, zipName } from "@/lib/zip";
 
 export const Route = createFileRoute("/")({
@@ -56,6 +62,9 @@ export const Route = createFileRoute("/")({
 
 const ShortcutHelp = lazy(() =>
   import("@/components/shortcut-help").then((m) => ({ default: m.ShortcutHelp })),
+);
+const PresetDialog = lazy(() =>
+  import("@/components/preset-dialog").then((m) => ({ default: m.PresetDialog })),
 );
 
 /** The text of a config without its provider version, to compare it with a preset. */
@@ -68,6 +77,12 @@ const DEFAULT_KEY = keyOf(DEFAULT_CONFIG);
 
 /** The wait after the last edit before the page writes the config to the URL. */
 const URL_WRITE_DELAY = 250;
+
+/** The time that a "Copied" state shows. */
+const COPIED_TIME = 2000;
+
+/** The width from which the page shows the side column. Below it, a bottom bar. */
+const DESKTOP = "(min-width: 64rem)";
 
 /**
  * The config lives in the URL. The page keeps a copy in state, so that a text field never waits
@@ -170,10 +185,10 @@ const SchemaStatus = memo(function SchemaStatus() {
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm"
+      className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm"
       data-testid="schema-error"
     >
-      <span>The field help did not load. The form and the files still work.</span>
+      <span>The field help did not load. The builder and the files still work.</span>
       <Button variant="outline" size="sm" onClick={state.retry} data-testid="schema-retry">
         Try again
       </Button>
@@ -181,57 +196,107 @@ const SchemaStatus = memo(function SchemaStatus() {
   );
 });
 
-/** The switch between the form and the files on a small screen. */
-const ViewToggle = memo(function ViewToggle({
-  view,
-  resources,
-  onChange,
+/** Opens the preset dialog. It shows which preset is active, or "Custom config". */
+const PresetButton = memo(function PresetButton({
+  title,
+  onOpen,
 }: {
-  view: "form" | "preview";
-  resources: number;
-  onChange: (view: "form" | "preview") => void;
+  title: string | undefined;
+  onOpen: () => void;
 }) {
+  const status = title === undefined ? "Custom config" : `Preset: ${title}`;
   return (
-    <ToggleGroup
-      aria-label="Show"
-      variant="segmented"
-      spacing={0}
-      value={[view]}
-      onValueChange={(next) => {
-        if (next[0] === "form" || next[0] === "preview") onChange(next[0]);
-      }}
-      className="w-full"
+    <Button
+      variant="outline"
+      onClick={onOpen}
+      aria-haspopup="dialog"
+      aria-keyshortcuts="p"
+      aria-label={`Start from a preset. ${status}`}
+      title="Start from a preset (P)"
+      data-testid="preset-open"
     >
-      <ToggleGroupItem value="form" className="flex-1" data-testid="view-form">
-        Configure
-      </ToggleGroupItem>
-      <ToggleGroupItem value="preview" className="flex-1" data-testid="view-preview">
-        Files · {resources} resources
-      </ToggleGroupItem>
-    </ToggleGroup>
+      <LayoutTemplate aria-hidden="true" data-icon="inline-start" />
+      <span data-testid="preset-status" aria-live="polite">
+        {status}
+      </span>
+      <ChevronDown aria-hidden="true" data-icon="inline-end" />
+    </Button>
   );
 });
+
+function lineCount(content: string): number {
+  return content.replace(/\n$/, "").split("\n").length;
+}
+
+const NO_LINES: ReadonlySet<number> = new Set();
+
+function isDomain(value: unknown): value is DomainId {
+  return DOMAIN_IDS.some((d) => d === value);
+}
 
 function Configurer() {
   const { config, update, commit, getConfig, flushUrl } = useConfigState();
   const announce = useAnnounce();
-  // The preview, the summary, and the preset match follow the deferred config, so that a key press
-  // paints before the files build again.
+  const desktop = useMediaQuery(DESKTOP);
+  // The files, the summary, the tiles, and the preset match follow the deferred config, so that a
+  // key press paints before the files build again.
   const deferred = useDeferredValue(config);
   const files = useMemo(() => generate(deferred), [deferred]);
   const summary = useMemo(() => summarize(files), [files]);
-  const [activePath, setActivePath] = useState("main.tf");
-  const [copyState, setCopyState] = useState<CopyState>("idle");
-  const [view, setView] = useState<"form" | "preview">("form");
+  const changes = useFileChanges(files);
+  const status = useMemo(() => domainStatus(deferred), [deferred]);
+
+  const [ui, setUi] = useState<UiState>(() => readUiState());
+  const [visited, setVisited] = useState<ReadonlySet<DomainId>>(() => new Set([ui.domain]));
+  const [copy, setCopy] = useState<{ path: string; state: CopyState }>({
+    path: "",
+    state: "idle",
+  });
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpLoaded, setHelpLoaded] = useState(false);
+  const [presetsOpen, setPresetsOpen] = useState(false);
+  const [presetsLoaded, setPresetsLoaded] = useState(false);
+  const [sheet, setSheet] = useState<SheetView>("closed");
   const [undo, setUndo] = useState<Config | undefined>(undefined);
   const [saved, setSaved] = useState<string | undefined>(undefined);
   const [linkState, setLinkState] = useState<LinkState>("idle");
+  const copyTimer = useRef<number | undefined>(undefined);
+  const linkTimer = useRef<number | undefined>(undefined);
 
-  const active = files.find((f) => f.path === activePath) ?? files[0];
+  useEffect(() => writeUiState(ui), [ui]);
+  useEffect(
+    () => () => {
+      window.clearTimeout(copyTimer.current);
+      window.clearTimeout(linkTimer.current);
+    },
+    [],
+  );
+
+  // The file follows the open part, until the user picks a file by hand.
+  const domainFile = DOMAIN[ui.domain].file;
+  const shownPath = !ui.pinned && files.some((f) => f.path === domainFile) ? domainFile : ui.file;
+  const active = files.find((f) => f.path === shownPath) ?? files[0];
+  const copyState = copy.path === active?.path ? copy.state : "idle";
+  const paths = files.map((f) => f.path).join("\n");
+  const entries = useMemo<FileEntry[]>(
+    () =>
+      files.map((f) => ({
+        path: f.path,
+        lines: lineCount(f.content),
+        changed: changes.paths.has(f.path),
+      })),
+    [files, changes],
+  );
+
   const deferredKey = useMemo(() => keyOf(deferred), [deferred]);
   const activePreset = PRESET_KEYS.find((p) => p.key === deferredKey);
+  const activeTitle = PRESETS.find((p) => p.id === activePreset?.id)?.title;
+  const starter =
+    deferred.applications.length === 0 &&
+    deferred.composes.length === 0 &&
+    deferred.databases.length === 0 &&
+    deferred.notifications.length === 0 &&
+    !deferred.backups.enabled;
 
   const edit: Update = useCallback(
     (change) => {
@@ -241,11 +306,47 @@ function Configurer() {
     [update],
   );
 
+  const openDomain = useCallback(
+    (id: DomainId) => {
+      setUi((u) => ({ ...u, domain: id, mode: "ui", file: shownPath, pinned: false }));
+      setVisited((v) => (v.has(id) ? v : new Set([...v, id])));
+    },
+    [shownPath],
+  );
+
+  /** Picks a file by hand. The file stays until the user opens another part. */
+  const pickFile = useCallback((path: string) => {
+    setUi((u) => ({ ...u, file: path, pinned: true }));
+  }, []);
+
+  /** Opens a file from the file list: the main area shows its code. */
+  const openFile = useCallback(
+    (path: string) => {
+      setUi((u) => ({ ...u, file: path, pinned: true, mode: "code" }));
+      if (!desktop) setSheet("code");
+    },
+    [desktop],
+  );
+
+  const setMode = useCallback((mode: UiState["mode"]) => setUi((u) => ({ ...u, mode })), []);
+  const setSide = useCallback(
+    (side: UiState["side"]) =>
+      setUi((u) => ({ ...u, side, mode: side === "preview" ? "ui" : u.mode })),
+    [],
+  );
+  const setWidth = useCallback((width: number) => setUi((u) => ({ ...u, width })), []);
+
+  const openPresets = useCallback(() => {
+    setPresetsLoaded(true);
+    setPresetsOpen(true);
+  }, []);
+
   const selectPreset = useCallback(
     (id: string) => {
       const preset = PRESETS.find((p) => p.id === id);
       if (!preset) return;
       setUndo(undefined);
+      setPresetsOpen(false);
       commit({ ...preset.config, version: getConfig().version }, false);
       announce(`Loaded the preset ${preset.title}.`);
     },
@@ -259,16 +360,12 @@ function Configurer() {
     announce("Reset to the default config. Select Undo to get your config back.");
   };
 
-  const selectFile = useCallback((path: string) => {
-    setActivePath(path);
-    setCopyState("idle");
-  }, []);
-
-  const copy = useCallback(async () => {
+  const copyFile = useCallback(async () => {
     if (!active) return;
+    window.clearTimeout(copyTimer.current);
     try {
       await navigator.clipboard.writeText(active.content);
-      setCopyState("copied");
+      setCopy({ path: active.path, state: "copied" });
       announce(`Copied ${active.path} to the clipboard.`);
     } catch {
       const region = document.getElementById(codeRegionId(active.path));
@@ -279,10 +376,13 @@ function Configurer() {
         selection.removeAllRanges();
         selection.addRange(range);
       }
-      setCopyState("failed");
+      setCopy({ path: active.path, state: "failed" });
       announce("The clipboard is blocked. The text is selected. Press Control C to copy it.");
     }
-    window.setTimeout(() => setCopyState((s) => (s === "copied" ? "idle" : s)), 2000);
+    copyTimer.current = window.setTimeout(
+      () => setCopy((c) => (c.state === "copied" ? { ...c, state: "idle" } : c)),
+      COPIED_TIME,
+    );
   }, [active, announce]);
 
   const download = useCallback(() => {
@@ -302,6 +402,7 @@ function Configurer() {
 
   const copyLink = useCallback(async () => {
     flushUrl();
+    window.clearTimeout(linkTimer.current);
     try {
       await navigator.clipboard.writeText(window.location.href);
       setLinkState("copied");
@@ -310,7 +411,10 @@ function Configurer() {
       setLinkState("failed");
       announce("The clipboard is blocked. Copy the link from the address bar.");
     }
-    window.setTimeout(() => setLinkState((s) => (s === "copied" ? "idle" : s)), 2000);
+    linkTimer.current = window.setTimeout(
+      () => setLinkState((s) => (s === "copied" ? "idle" : s)),
+      COPIED_TIME,
+    );
   }, [flushUrl, announce]);
 
   const share = useCallback(async () => {
@@ -334,26 +438,53 @@ function Configurer() {
     setHelpLoaded(true);
     setHelpOpen(true);
   }, []);
-  const onCopy = useCallback(() => void copy(), [copy]);
+  const onCopy = useCallback(() => void copyFile(), [copyFile]);
   const onCopyLink = useCallback(() => void copyLink(), [copyLink]);
   const onShare = useCallback(() => void share(), [share]);
   const onDismiss = useCallback(() => setSaved(undefined), []);
-  const header = useMemo(() => <SummaryStrip summary={summary} />, [summary]);
+  const onTabChange = useCallback(
+    (value: unknown) => {
+      if (isDomain(value)) openDomain(value);
+    },
+    [openDomain],
+  );
+  const onWelcomeAdd = useCallback(
+    (id: DomainId) => {
+      openDomain(id);
+      focusLater(
+        id === "services"
+          ? "applications-add-github"
+          : id === "databases"
+            ? "databases-add-postgres"
+            : "notifications-add-discord",
+      );
+    },
+    [openDomain],
+  );
+
+  /** True when the page shows the code of the active file now. */
+  const codeShown = desktop ? ui.mode === "code" || ui.side === "preview" : sheet === "code";
+
+  const showCode = () => {
+    if (!desktop) setSheet("code");
+    else if (!codeShown) setMode("code");
+  };
 
   const step = (by: number) => {
     const i = files.findIndex((f) => f.path === active?.path);
     const next = files[(i + by + files.length) % files.length];
-    if (next) {
-      selectFile(next.path);
-      announce(`Showing ${next.path}.`);
-    }
+    if (!next) return;
+    pickFile(next.path);
+    showCode();
+    announce(`Showing ${next.path}.`);
   };
 
-  const showFiles = () => {
-    setView("preview");
-    requestAnimationFrame(
-      () => active && document.getElementById(codeRegionId(active.path))?.focus(),
-    );
+  const stepDomain = (by: number) => {
+    const i = DOMAIN_IDS.indexOf(ui.domain);
+    const next = DOMAIN_IDS[(i + by + DOMAIN_IDS.length) % DOMAIN_IDS.length];
+    if (!next) return;
+    openDomain(next);
+    announce(`Opened ${DOMAIN[next].label}.`);
   };
 
   const shortcuts: Shortcut[] = [
@@ -364,158 +495,248 @@ function Configurer() {
     { key: "[", label: "Show the previous file", run: () => step(-1) },
     ...files.slice(0, 9).map((f, i) => ({
       key: String(i + 1),
-      label: "Show file 1 to 9",
-      run: () => selectFile(f.path),
-    })),
-    {
-      key: "p",
-      label: "Go to the presets",
+      label: "Show the file with that number",
       run: () => {
-        setView("form");
+        pickFile(f.path);
+        showCode();
+      },
+    })),
+    { key: "j", label: "Open the next part", run: () => stepDomain(1) },
+    { key: "k", label: "Open the previous part", run: () => stepDomain(-1) },
+    {
+      key: "u",
+      label: "Switch the main area between UI and Code",
+      run: () => {
+        const mode = ui.mode === "ui" ? "code" : "ui";
+        setMode(mode);
+        announce(mode === "ui" ? "Showing the builder." : `Showing the code of ${shownPath}.`);
+      },
+    },
+    {
+      key: "v",
+      label: "Switch the side column between Files and Preview",
+      run: () => {
+        const side = ui.mode === "code" || ui.side === "files" ? "preview" : "files";
+        setSide(side);
+        announce(side === "files" ? "Showing the file list." : "Showing the live preview.");
+      },
+    },
+    { key: "p", label: "Start from a preset", run: openPresets },
+    {
+      key: "e",
+      label: "Go to the open part",
+      run: () => {
+        setMode("ui");
+        requestAnimationFrame(() => {
+          const panel = `#configure [aria-labelledby='domain-tab-${ui.domain}']`;
+          const first = (selector: string) =>
+            [...document.querySelectorAll<HTMLElement>(`${panel} ${selector}`)].find((el) =>
+              el.checkVisibility(),
+            );
+          (first(":is(input, textarea)") ?? first("button"))?.focus();
+        });
+      },
+    },
+    {
+      key: "f",
+      label: "Go to the file contents",
+      run: () => {
+        showCode();
         requestAnimationFrame(() =>
-          document.getElementById(`preset-${activePreset?.id ?? PRESETS[0]?.id ?? ""}`)?.focus(),
+          document.querySelector<HTMLElement>("[data-testid='code-region']")?.focus(),
         );
       },
     },
-    {
-      key: "e",
-      label: "Go to the form",
-      run: () => {
-        setView("form");
-        requestAnimationFrame(() => document.getElementById("project-name")?.focus());
-      },
-    },
-    { key: "f", label: "Go to the file contents", run: showFiles },
     { key: "?", label: "Show the keyboard shortcuts", run: showHelp },
   ];
   useShortcuts(shortcuts);
 
   if (!active) return null;
 
+  const actions = (
+    <ExportActions
+      variant={desktop ? "menubar" : "bar"}
+      linkState={linkState}
+      canShare={"share" in navigator}
+      onDownload={download}
+      onCopyLink={onCopyLink}
+      onShare={onShare}
+    />
+  );
+  const notice =
+    saved || linkState === "failed" ? (
+      <div className="flex flex-col gap-2 lg:border-b lg:p-3">
+        {linkState === "failed" && <LinkFailedNote />}
+        {saved && <SavedPanel saved={saved} onDismiss={onDismiss} />}
+      </div>
+    ) : undefined;
+  const fileList = (
+    <FileList entries={entries} active={active.path} onOpen={openFile} touch={!desktop} />
+  );
+  const pane = (variant: "preview" | "full") => (
+    <CodePane
+      variant={variant}
+      file={active}
+      paths={paths}
+      changed={changes.lines.get(active.path) ?? NO_LINES}
+      copyState={copyState}
+      onCopy={onCopy}
+      onSelect={pickFile}
+    />
+  );
+  const summaryStrip = <SummaryStrip summary={summary} />;
+  const codeMode = desktop && ui.mode === "code";
+
   return (
     <ProviderSchemaProvider version={config.version}>
-      <div className="relative flex min-h-svh flex-col lg:h-dvh lg:overflow-hidden">
+      <div className="relative flex min-h-svh flex-col lg:h-dvh lg:min-h-0">
         <a
-          href="#configure"
+          href="#builder"
           className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
         >
-          Skip to the form
+          Skip to the builder
         </a>
-        <AppHeader
-          version={config.version}
-          onVersionChange={onVersionChange}
-          onShowShortcuts={showHelp}
-        />
-        <main className="mx-auto grid w-full max-w-screen-2xl flex-1 gap-6 lg:min-h-0 lg:grid-cols-2 lg:grid-rows-main lg:gap-x-8 lg:gap-y-3 lg:px-6">
-          <div
-            id="configure"
+        <AppHeader version={config.version} onVersionChange={onVersionChange}>
+          {!desktop && <ThemeToggle touch />}
+        </AppHeader>
+        <div className="flex min-h-0 flex-1">
+          <main
+            id="builder"
             tabIndex={-1}
-            className={cn(
-              "relative flex min-w-0 flex-col gap-10 px-4 pt-6 pb-40 outline-none sm:px-6 lg:row-span-2 lg:overflow-y-auto lg:px-1 lg:pb-12",
-              view === "preview" && "max-lg:hidden",
-            )}
+            aria-label="Builder"
+            className="@container/builder flex min-w-0 flex-1 flex-col outline-none"
           >
-            <PresetGallery activeId={activePreset?.id} onSelect={selectPreset} />
-            <div className="flex flex-col gap-10">
-              <div className="sticky top-0 z-10 -mx-1 flex items-center justify-between gap-2 border-b bg-background/90 px-1 py-2 backdrop-blur-sm lg:-top-6">
-                <SectionNav config={deferred} />
-                {undo ? (
-                  <div
-                    className="flex shrink-0 motion-preset-fade items-center gap-2 text-sm"
-                    data-testid="undo-bar"
-                  >
-                    <span className="text-muted-foreground">Config reset.</span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        commit(undo, true);
-                        setUndo(undefined);
-                        announce("Restored your config.");
-                      }}
-                      data-testid="undo-reset"
-                    >
-                      Undo
-                    </Button>
+            <Tabs
+              value={ui.domain}
+              onValueChange={onTabChange}
+              className="flex min-h-0 flex-1 flex-col"
+              flush
+            >
+              <div className="flex flex-col gap-4 px-4 pt-5 pb-5 sm:px-6">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                  <BuilderChain status={status} active={ui.domain} />
+                  <div className="flex items-center gap-2">
+                    <PresetButton title={activeTitle} onOpen={openPresets} />
+                    {undo ? (
+                      <div
+                        className="flex shrink-0 motion-preset-fade items-center gap-2 text-sm"
+                        data-testid="undo-bar"
+                      >
+                        <span className="text-muted-foreground">Config reset.</span>
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            commit(undo, true);
+                            setUndo(undefined);
+                            announce("Restored your config.");
+                          }}
+                          data-testid="undo-reset"
+                        >
+                          Undo
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        onClick={reset}
+                        disabled={deferredKey === DEFAULT_KEY}
+                        data-testid="reset"
+                      >
+                        <RotateCcw aria-hidden="true" data-icon="inline-start" />
+                        Reset
+                      </Button>
+                    )}
                   </div>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={reset}
-                    disabled={deferredKey === DEFAULT_KEY}
-                    data-testid="reset"
-                  >
-                    <RotateCcw aria-hidden="true" data-icon="inline-start" />
-                    Reset
-                  </Button>
-                )}
+                </div>
+                <DomainTiles status={status} onActivate={openDomain} />
               </div>
-              <SchemaStatus />
-              <ProjectSection
-                project={config.project}
-                githubSettings={config.github}
-                gitlabSettings={config.gitlab}
-                github={uses(config, "github")}
-                gitlab={uses(config, "gitlab")}
-                update={edit}
-              />
-              <ApplicationsSection
-                items={config.applications}
-                devExists={config.project.dev}
-                update={edit}
-              />
-              <ComposeSection
-                items={config.composes}
-                devExists={config.project.dev}
-                update={edit}
-              />
-              <DatabasesSection
-                items={config.databases}
-                devExists={config.project.dev}
-                backupsEnabled={config.backups.enabled}
-                update={edit}
-              />
-              <BackupsSection
-                backups={config.backups}
-                targets={config.databases.filter((d) => d.backup && d.engine !== "redis").length}
-                update={edit}
-              />
-              <NotificationsSection items={config.notifications} update={edit} />
-            </div>
-          </div>
-          <div
-            id="files"
-            className={cn(
-              "min-w-0 px-4 pt-6 pb-40 sm:px-6 lg:min-h-0 lg:px-0 lg:pb-0",
-              view === "form" && "max-lg:hidden",
-            )}
-          >
-            <PreviewPanel
-              files={files}
-              active={active}
-              onActiveChange={selectFile}
-              copyState={copyState}
-              onCopy={onCopy}
-              header={header}
+              {codeMode && (
+                <div className="flex min-h-0 flex-1 flex-col px-6 pb-6">{pane("full")}</div>
+              )}
+              <div
+                id="configure"
+                hidden={codeMode}
+                className="overflow-x-clip px-4 pb-36 sm:px-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-12"
+              >
+                <SchemaStatus />
+                {starter && <Welcome onAdd={onWelcomeAdd} onPresets={openPresets} />}
+                {DOMAINS.map((d) => (
+                  <TabsContent
+                    key={d.id}
+                    value={d.id}
+                    keepMounted
+                    className="motion-duration-300 data-ending-style:hidden data-[activation-direction=left]:motion-preset-slide-right-sm data-[activation-direction=none]:motion-preset-fade data-[activation-direction=right]:motion-preset-slide-left-sm"
+                    data-testid={`panel-${d.id}`}
+                  >
+                    {visited.has(d.id) && d.id === "project" && (
+                      <ProjectSection
+                        project={config.project}
+                        githubSettings={config.github}
+                        gitlabSettings={config.gitlab}
+                        github={uses(config, "github")}
+                        gitlab={uses(config, "gitlab")}
+                        update={edit}
+                      />
+                    )}
+                    {visited.has(d.id) && d.id === "services" && (
+                      <ServicesSection
+                        applications={config.applications}
+                        composes={config.composes}
+                        devExists={config.project.dev}
+                        update={edit}
+                      />
+                    )}
+                    {visited.has(d.id) && d.id === "databases" && (
+                      <DatabasesSection
+                        items={config.databases}
+                        devExists={config.project.dev}
+                        backupsEnabled={config.backups.enabled}
+                        update={edit}
+                      />
+                    )}
+                    {visited.has(d.id) && d.id === "backups" && (
+                      <BackupsSection
+                        backups={config.backups}
+                        targets={
+                          config.databases.filter((db) => db.backup && db.engine !== "redis").length
+                        }
+                        update={edit}
+                      />
+                    )}
+                    {visited.has(d.id) && d.id === "notifications" && (
+                      <NotificationsSection items={config.notifications} update={edit} />
+                    )}
+                  </TabsContent>
+                ))}
+              </div>
+            </Tabs>
+          </main>
+          {desktop ? (
+            <SideColumn
+              ui={ui}
+              actions={actions}
+              notice={notice}
+              files={fileList}
+              preview={pane("preview")}
+              summary={summaryStrip}
+              onShowShortcuts={showHelp}
+              onModeChange={setMode}
+              onSideChange={setSide}
+              onWidthChange={setWidth}
             />
-          </div>
-          <div className="fixed inset-x-0 bottom-0 z-20 flex flex-col gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur-sm lg:static lg:col-start-2 lg:border-0 lg:bg-transparent lg:px-0 lg:pt-0 lg:pb-6 lg:backdrop-blur-none">
-            <ExportBar
+          ) : (
+            <MobileBar
               fileCount={files.length}
-              saved={saved}
-              linkState={linkState}
-              canShare={"share" in navigator}
-              onDownload={download}
-              onCopyLink={onCopyLink}
-              onShare={onShare}
-              onDismiss={onDismiss}
+              actions={actions}
+              notice={notice}
+              sheet={sheet}
+              onSheetChange={setSheet}
+              list={fileList}
+              code={pane("preview")}
+              summary={summaryStrip}
             />
-            <nav aria-label="View" className="lg:hidden">
-              <ViewToggle view={view} resources={summary.resources} onChange={setView} />
-            </nav>
-          </div>
-        </main>
+          )}
+        </div>
         {helpLoaded && (
           <Suspense fallback={null}>
             <ShortcutHelp
@@ -523,6 +744,16 @@ function Configurer() {
               onOpenChange={setHelpOpen}
               shortcuts={shortcuts}
               extra={[{ keys: ["D"], label: "Switch the theme" }]}
+            />
+          </Suspense>
+        )}
+        {presetsLoaded && (
+          <Suspense fallback={null}>
+            <PresetDialog
+              open={presetsOpen}
+              onOpenChange={setPresetsOpen}
+              activeId={activePreset?.id}
+              onSelect={selectPreset}
             />
           </Suspense>
         )}

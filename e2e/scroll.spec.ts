@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { DEFAULT_CONFIG } from "@/lib/config";
 import { PRESETS } from "@/lib/presets";
 
-import { expect, open, test } from "./fixtures";
+import { expect, open, openPart, test } from "./fixtures";
 
 const FULL_STACK = PRESETS.find((p) => p.id === "full-stack")?.config ?? DEFAULT_CONFIG;
 
@@ -24,13 +24,16 @@ async function offset(page: Page): Promise<number> {
 test.describe("scroll position", () => {
   test("an edit does not move the page to the top", async ({ page }) => {
     await open(page, FULL_STACK);
+    await openPart(page, "databases");
 
-    const backups = page.getByRole("switch", { name: "Back up databases to S3" });
-    await backups.scrollIntoViewIfNeeded();
+    const backup = page.getByTestId("databases-3").getByRole("switch", { name: "Back up to S3" });
+    const toggle = page.locator("#databases-3-toggle");
+    await toggle.scrollIntoViewIfNeeded();
+    await toggle.click();
+    await backup.scrollIntoViewIfNeeded();
     const beforeToggle = await offset(page);
-    expect(beforeToggle).toBeGreaterThan(500);
-    await backups.click();
-    await expect(backups).not.toBeChecked();
+    expect(beforeToggle).toBeGreaterThan(300);
+    await backup.click();
     await expect.poll(() => offset(page)).toBeGreaterThan(beforeToggle - 50);
 
     const add = page.getByRole("button", { name: "Add a database" });
@@ -40,8 +43,8 @@ test.describe("scroll position", () => {
     await expect(page.locator(`#databases-${FULL_STACK.databases.length}-name`)).toBeFocused();
     await expect.poll(() => offset(page)).toBeGreaterThan(beforeAdd - 50);
 
+    await openPart(page, "backups");
     const bucket = page.getByLabel("Bucket", { exact: true });
-    await page.getByRole("switch", { name: "Back up databases to S3" }).click();
     await bucket.scrollIntoViewIfNeeded();
     const beforeType = await offset(page);
     await bucket.fill("scroll-test");
