@@ -67,14 +67,57 @@ export function codeRegion(page: Page): Locator {
   return page.getByTestId("code-region");
 }
 
-/** Waits until the preview shows a file with exactly this text. */
+/** Waits until the code view shows a file with exactly this text. */
 export async function expectPreview(page: Page, file: GeneratedFile): Promise<void> {
-  await expect(page.getByRole("tab", { name: file.path, exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
   await expect(codeRegion(page)).toHaveAttribute("aria-label", `Contents of ${file.path}`);
   await expect.poll(() => codeRegion(page).locator("pre").innerText()).toBe(shown(file));
+}
+
+/** The parts of the build, in the order of the tiles. */
+export type Part = "project" | "services" | "databases" | "backups" | "notifications";
+
+/** The tile of a part. */
+export function tile(page: Page, part: Part): Locator {
+  return page.getByTestId(`tile-${part}`);
+}
+
+/** The panel of a part. */
+export function panel(page: Page, part: Part): Locator {
+  return page.getByTestId(`panel-${part}`);
+}
+
+/** Opens the panel of a part with a click on its tile. */
+export async function openPart(page: Page, part: Part): Promise<void> {
+  await tile(page, part).click();
+  await expect(tile(page, part)).toHaveAttribute("aria-selected", "true");
+  await expect(panel(page, part)).toBeVisible();
+}
+
+/** Loads a preset from the preset dialog. */
+export async function choosePreset(page: Page, id: string): Promise<void> {
+  await page.getByTestId("preset-open").click();
+  await page.getByTestId(`preset-${id}`).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+/** Opens a file from the Files list of the side column. The main area shows its code. */
+export async function openFile(page: Page, path: string): Promise<void> {
+  const entry = page.getByTestId(`file-tab-${path}`);
+  if (!(await entry.isVisible())) await page.getByTestId("side-files").click();
+  await entry.click();
+  await expect(codeRegion(page)).toHaveAttribute("aria-label", `Contents of ${path}`);
+}
+
+/** The paths in the Files list of the side column, in order. */
+export async function listedFiles(page: Page): Promise<string[]> {
+  if (!(await page.getByTestId("file-list").isVisible())) {
+    await page.getByTestId("side-files").click();
+  }
+  const ids = await page
+    .getByTestId("file-list")
+    .getByRole("button")
+    .evaluateAll((els) => els.map((el) => el.getAttribute("data-testid") ?? ""));
+  return ids.map((id) => id.replace(/^file-tab-/, ""));
 }
 
 /** Clicks the download button and returns the file name and the files in the zip. */

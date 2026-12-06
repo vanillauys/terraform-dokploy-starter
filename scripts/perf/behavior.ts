@@ -121,8 +121,10 @@ const context = await browser.newContext({
 // Back and forward.
 {
   const page = await open(context);
+  await page.getByTestId("preset-open").click();
   await page.getByTestId("preset-github-app").click();
   await page.waitForTimeout(100);
+  await page.getByTestId("preset-open").click();
   await page.getByTestId("preset-docker-app").click();
   await page.waitForTimeout(300);
   await nameField(page).click();

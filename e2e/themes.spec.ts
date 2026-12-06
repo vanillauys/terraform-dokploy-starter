@@ -68,8 +68,10 @@ test.describe("themes", () => {
   test("reduced motion keeps each element visible and usable", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page);
+    await page.getByTestId("preset-open").click();
     await page.getByTestId("preset-full-stack").click();
     await expect(page.getByTestId("preset-status")).toHaveText("Preset: Full stack");
+    await page.getByTestId("tile-services").click();
     const items = page.getByRole("list", { name: "Applications" }).getByRole("listitem");
     await expect(items).toHaveCount(FULL_STACK.applications.length);
     for (const item of await items.all()) await expect(item).toBeVisible();

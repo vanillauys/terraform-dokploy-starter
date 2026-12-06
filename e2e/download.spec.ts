@@ -1,7 +1,7 @@
 import { DEFAULT_CONFIG } from "@/lib/config";
 import { PRESETS } from "@/lib/presets";
 
-import { download, expect, filesOf, open, test } from "./fixtures";
+import { choosePreset, download, expect, filesOf, open, test } from "./fixtures";
 
 const FULL_STACK = PRESETS.find((p) => p.id === "full-stack")?.config ?? DEFAULT_CONFIG;
 
@@ -32,7 +32,7 @@ test.describe("download", () => {
   for (const preset of PRESETS) {
     test(`the zip of the preset ${preset.id} matches generate()`, async ({ page }) => {
       await open(page);
-      await page.getByTestId(`preset-${preset.id}`).click();
+      await choosePreset(page, preset.id);
       await expect(page.getByTestId("preset-status")).toHaveText(`Preset: ${preset.title}`);
       const { name, files } = await download(page);
       expect(name).toBe(`${preset.config.project.name}-terraform.zip`);

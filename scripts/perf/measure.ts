@@ -201,6 +201,12 @@ async function previewDelay(page: Page, testId: string, marker: string) {
   return round(await wait);
 }
 
+/** Opens a part of the builder with its tile, outside the measured time. */
+async function show(page: Page, part: string) {
+  await page.getByTestId(`tile-${part}`).click();
+  await settle(page);
+}
+
 async function clickTime(page: Page, testId: string) {
   const target = page.getByTestId(testId);
   await target.scrollIntoViewIfNeeded();
@@ -251,7 +257,7 @@ async function measure(rate: number) {
   await cdp.send("Emulation.setCPUThrottlingRate", { rate });
 
   await page.goto(BASE, { waitUntil: "load" });
-  await page.getByTestId("preset-full-stack").waitFor();
+  await page.getByTestId("preset-open").waitFor();
   await page.waitForTimeout(2000);
   const loaded = await read(page);
   const load = {
@@ -261,13 +267,18 @@ async function measure(rate: number) {
     longTasks: longTasks(loaded.longTasks),
   };
 
+  await page.getByTestId("preset-open").click();
   await page.getByTestId("preset-full-stack").click();
   await settle(page);
 
   const runs = [];
   for (let run = 0; run < RUNS; run++) {
     // oxlint-disable-next-line no-await-in-loop -- The runs must not overlap.
+    await show(page, "project");
+    // oxlint-disable-next-line no-await-in-loop -- The runs must not overlap.
     const project = await typeInto(page, "project-name");
+    // oxlint-disable-next-line no-await-in-loop -- The runs must not overlap.
+    await show(page, "services");
     // oxlint-disable-next-line no-await-in-loop -- The runs must not overlap.
     if (run === 0) await page.locator("#applications-0-toggle").click();
     // oxlint-disable-next-line no-await-in-loop -- The runs must not overlap.
@@ -275,13 +286,16 @@ async function measure(rate: number) {
     runs.push({ project, deep });
   }
 
+  await show(page, "project");
   const preview = await previewDelay(page, "project-name", "zqxjk");
-  const clicks = {
-    toggle: await clickTime(page, "project-dev"),
-    addDatabase: await clickTime(page, "databases-add"),
-    presetSwitch: await clickTime(page, "preset-databases"),
-    fileTab: await clickTime(page, "file-tab-variables.tf"),
-  };
+  const toggle = await clickTime(page, "project-dev");
+  const tile = await clickTime(page, "tile-databases");
+  const addDatabase = await clickTime(page, "databases-add");
+  await page.getByTestId("preset-open").click();
+  const presetSwitch = await clickTime(page, "preset-databases");
+  await page.getByTestId("side-files").click();
+  const fileTab = await clickTime(page, "file-tab-variables.tf");
+  const clicks = { toggle, tile, addDatabase, presetSwitch, fileTab };
   await browser.close();
   return { rate, load, runs, previewMs: preview, clicks, errors };
 }

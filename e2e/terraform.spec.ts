@@ -8,7 +8,16 @@ import type { Page } from "@playwright/test";
 
 import { decodeConfig } from "@/lib/url-state";
 
-import { download, expect, filesOf, open, searchOf, test } from "./fixtures";
+import {
+  choosePreset,
+  download,
+  expect,
+  filesOf,
+  open,
+  openPart,
+  searchOf,
+  test,
+} from "./fixtures";
 
 const run = promisify(execFile);
 const HAS_TERRAFORM = spawnSync("terraform", ["version"], { stdio: "ignore" }).status === 0;
@@ -56,7 +65,7 @@ test.describe("Terraform proof of the UI path", () => {
 
   test("the full-stack preset from the UI passes terraform validate", async ({ page }) => {
     await open(page);
-    await page.getByTestId("preset-full-stack").click();
+    await choosePreset(page, "full-stack");
     await expect(page.getByTestId("preset-status")).toHaveText("Preset: Full stack");
     await downloadAndValidate(page);
   });
@@ -66,8 +75,8 @@ test.describe("Terraform proof of the UI path", () => {
     await page.getByLabel("Project name", { exact: true }).fill("ui-built");
     await page.getByRole("switch", { name: "Add a dev environment" }).click();
 
-    const apps = page.getByRole("region", { name: "Applications", exact: true });
-    await apps.getByRole("button", { name: "From a Docker image" }).click();
+    await openPart(page, "services");
+    await page.getByTestId("applications-add-docker").click();
     const docker = page.getByTestId("applications-0");
     await docker.getByLabel("Image", { exact: true }).fill("ghcr.io/acme/api:1.2");
     await docker.getByRole("switch", { name: "Serve it on a domain" }).click();
@@ -77,23 +86,27 @@ test.describe("Terraform proof of the UI path", () => {
     await docker.getByLabel("Key 1", { exact: true }).fill("PORT");
     await docker.getByLabel("Value 1", { exact: true }).fill("8080");
 
-    await apps.getByRole("button", { name: "From GitLab" }).click();
+    await page.getByTestId("services-add").click();
+    await page.getByRole("menuitem", { name: "Application from gitlab" }).click();
     const gitlab = page.getByTestId("applications-1");
     await gitlab.getByLabel("GitLab project ID", { exact: true }).fill("42");
     await gitlab.getByLabel("Path with namespace", { exact: true }).fill("acme/web");
     await gitlab.getByLabel("Build type", { exact: true }).click();
     await page.getByRole("option", { name: "Dockerfile" }).click();
     await expect(gitlab.getByLabel("Build type", { exact: true })).toContainText("Dockerfile");
-    await page.getByLabel("GitLab URL", { exact: true }).fill("https://gitlab.acme.dev");
 
-    const composes = page.getByRole("region", { name: "Compose services", exact: true });
-    await composes.getByRole("button", { name: "From GitHub" }).click();
+    await page.getByTestId("services-add").click();
+    await page.getByTestId("services-add-compose-github").click();
     const compose = page.getByTestId("composes-0");
     await compose.getByLabel("Compose file path", { exact: true }).fill("./deploy/compose.yml");
     await compose.getByRole("switch", { name: "Serve it on a domain" }).click();
     await compose.getByLabel("Compose service", { exact: true }).fill("frontend");
 
-    const databases = page.getByRole("region", { name: "Databases", exact: true });
+    await openPart(page, "project");
+    await page.getByLabel("GitLab URL", { exact: true }).fill("https://gitlab.acme.dev");
+
+    await openPart(page, "databases");
+    const databases = page.getByTestId("panel-databases");
     await databases.getByRole("button", { name: "Add a MySQL database" }).click();
     await page.getByTestId("databases-0").getByRole("switch", { name: "Back up to S3" }).click();
     await databases.getByRole("button", { name: "Add a database" }).click();
@@ -103,12 +116,14 @@ test.describe("Terraform proof of the UI path", () => {
       .getByRole("button", { name: "Redis", exact: true })
       .click();
 
+    await openPart(page, "backups");
     await page.getByRole("switch", { name: "Back up databases to S3" }).click();
     await page.getByLabel("Bucket", { exact: true }).fill("acme-backups");
     await page.getByLabel("Schedule (cron)", { exact: true }).fill("30 2 * * 1");
 
-    const notifications = page.getByRole("region", { name: "Notifications", exact: true });
-    await notifications.getByRole("button", { name: /Email notification$/ }).click();
+    await openPart(page, "notifications");
+    const notifications = page.getByTestId("panel-notifications");
+    await notifications.getByRole("button", { name: "Add an Email notification" }).click();
     await page
       .getByTestId("notifications-0")
       .getByLabel("To addresses", { exact: true })

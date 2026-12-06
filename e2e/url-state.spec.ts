@@ -5,7 +5,18 @@ import { generate } from "@/lib/generator";
 import { PRESETS } from "@/lib/presets";
 import { decodeConfig } from "@/lib/url-state";
 
-import { expect, expectPreview, fileOf, open, searchOf, test, watch } from "./fixtures";
+import {
+  choosePreset,
+  expect,
+  expectPreview,
+  fileOf,
+  open,
+  openFile,
+  openPart,
+  searchOf,
+  test,
+  watch,
+} from "./fixtures";
 
 const FULL_STACK = PRESETS.find((p) => p.id === "full-stack")?.config ?? DEFAULT_CONFIG;
 
@@ -17,6 +28,7 @@ test.describe("URL state", () => {
   test("a reload after edits gives the same config", async ({ page }) => {
     await open(page, FULL_STACK);
     await page.getByLabel("Project name", { exact: true }).fill("reload-me");
+    await openPart(page, "backups");
     await page.getByRole("switch", { name: "Back up databases to S3" }).click();
     const expected = {
       ...FULL_STACK,
@@ -26,8 +38,10 @@ test.describe("URL state", () => {
     await expect.poll(() => decodeConfig(searchOf(page))).toEqual(expected);
 
     await page.reload();
-    await expect(page.getByLabel("Project name", { exact: true })).toHaveValue("reload-me");
+    // The layout state keeps the Backups part open after the reload.
     await expect(page.getByRole("switch", { name: "Back up databases to S3" })).not.toBeChecked();
+    await openPart(page, "project");
+    await expect(page.getByLabel("Project name", { exact: true })).toHaveValue("reload-me");
     await expectPreview(page, fileOf(expected, "project.tf"));
     expect(decodeConfig(searchOf(page))).toEqual(expected);
   });
@@ -57,7 +71,7 @@ test.describe("URL state", () => {
     watch(fresh, problems);
     await fresh.goto(link);
     for (const file of generate(expected)) {
-      await fresh.getByRole("tab", { name: file.path, exact: true }).click();
+      await openFile(fresh, file.path);
       await expectPreview(fresh, file);
     }
     expect(problems).toEqual([]);
@@ -93,6 +107,7 @@ test.describe("URL state", () => {
     await page.goto(`/?c=1.${base64Url(deflateSync(strToU8(json)))}`);
     await expect(page.getByLabel("Project name", { exact: true })).toHaveValue("my-project");
     await expect(page.getByLabel("Description", { exact: true })).toHaveValue("Kept");
+    await openPart(page, "databases");
     await expect(page.getByRole("list", { name: "Databases" }).getByRole("listitem")).toHaveCount(
       1,
     );
@@ -120,7 +135,7 @@ test.describe("URL state", () => {
     await page.getByLabel("Description", { exact: true }).fill("Two");
     await expect.poll(() => decodeConfig(searchOf(page)).project.description).toBe("Two");
     expect(await page.evaluate(() => history.length)).toBe(before);
-    await page.getByTestId("preset-compose").click();
+    await choosePreset(page, "compose");
     await expect.poll(() => page.evaluate(() => history.length)).toBe(before + 1);
   });
 });
