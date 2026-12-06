@@ -301,10 +301,14 @@ export function SwitchField({
         checked={checked}
         onCheckedChange={(next) => onChange(next)}
         aria-describedby={describedBy}
+        // A named label skips the label search that Base UI runs after each commit.
+        aria-labelledby={`${id}-label`}
       />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-h-6 items-center gap-1">
-          <FieldLabel htmlFor={id}>{label}</FieldLabel>
+          <FieldLabel htmlFor={id} id={`${id}-label`}>
+            {label}
+          </FieldLabel>
           <HelpToggle id={id} label={label} help={text} open={open} onOpenChange={setOpen} />
         </div>
         {typeof text === "string" && (

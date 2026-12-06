@@ -1,10 +1,10 @@
 import { Plus } from "lucide-react";
+import { memo, useCallback } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
   Application,
   type BuildType,
-  type Config,
   Domain,
   DockerSource,
   GitHubSource,
@@ -12,7 +12,7 @@ import {
 } from "@/lib/config";
 
 import { ChoiceField, SelectField, TextField } from "./fields";
-import { EmptyState, FormSection, ItemCard, MAX_ITEMS } from "./form-section";
+import { EmptyState, FormSection, ItemCard, type ItemActions, MAX_ITEMS } from "./form-section";
 import { type Update, useListActions } from "./list";
 import { FORMAT } from "./messages";
 import {
@@ -59,9 +59,27 @@ const NEW_APPS: { type: Source["type"]; label: string }[] = [
   { type: "docker", label: "From a Docker image" },
 ];
 
-export function ApplicationsSection({ config, update }: { config: Config; update: Update }) {
-  const items = config.applications;
-  const set = (applications: Application[]) => update((c) => ({ ...c, applications }));
+export const ApplicationsSection = memo(function ApplicationsSection({
+  items,
+  devExists,
+  update,
+}: {
+  items: Application[];
+  devExists: boolean;
+  update: Update;
+}) {
+  const set = useCallback(
+    (applications: Application[]) => update((c) => ({ ...c, applications })),
+    [update],
+  );
+  const setItem = useCallback(
+    (i: number, app: Application) =>
+      update((c) => ({
+        ...c,
+        applications: c.applications.map((old, j) => (j === i ? app : old)),
+      })),
+    [update],
+  );
   const list = useListActions({
     items,
     set,
@@ -71,8 +89,6 @@ export function ApplicationsSection({ config, update }: { config: Config; update
     rename: (a, name) => ({ ...a, name }),
     addButtonId: "applications-add-github",
   });
-  const setItem = (i: number, app: Application) =>
-    set(items.map((old, j) => (j === i ? app : old)));
   const add = (type: Source["type"]) => {
     const base = Application.parse({});
     list.add({
@@ -115,101 +131,126 @@ export function ApplicationsSection({ config, update }: { config: Config; update
         </EmptyState>
       ) : (
         <ul className="flex flex-col gap-3" aria-label="Applications">
-          {items.map((app, i) => {
-            const id = `applications-${i}`;
-            const source = app.source;
-            return (
-              <ItemCard
-                // oxlint-disable-next-line react/no-array-index-key -- The items have no id. The position is the identity.
-                key={i}
-                id={id}
-                tile={source.type}
-                title={app.name}
-                meta={`${app.environment} · ${describe(source)}${app.domain ? ` · ${app.domain.host}` : ""}`}
-                kind="application"
-                index={i}
-                count={items.length}
-                canDuplicate={!list.full}
-                defaultOpen={i === list.added || items.length === 1}
-                actions={list.actions(i)}
-              >
-                <TextField
-                  id={`${id}-name`}
-                  label="Name"
-                  value={app.name}
-                  onChange={(name) => setItem(i, { ...app, name })}
-                  schema={NAME}
-                  format={FORMAT.name}
-                  help={["dokploy_application", "name"]}
-                />
-                <EnvironmentField
-                  id={`${id}-environment`}
-                  value={app.environment}
-                  devExists={config.project.dev}
-                  onChange={(environment) => setItem(i, { ...app, environment })}
-                  resource="dokploy_application"
-                />
-                <div className="sm:col-span-2">
-                  <ChoiceField
-                    id={`${id}-source`}
-                    label="Source"
-                    value={source.type}
-                    onChange={(type) =>
-                      setItem(i, { ...app, source: withSourceType(source, type) })
-                    }
-                    options={[
-                      { value: "github", label: "GitHub", tile: "github" },
-                      { value: "gitlab", label: "GitLab", tile: "gitlab" },
-                      { value: "docker", label: "Docker image", tile: "docker" },
-                    ]}
-                  />
-                </div>
-                {source.type === "docker" ? (
-                  <div className="sm:col-span-2">
-                    <TextField
-                      id={`${id}-image`}
-                      label="Image"
-                      value={source.image}
-                      onChange={(image) => setItem(i, { ...app, source: { ...source, image } })}
-                      schema={IMAGE}
-                      format={FORMAT.image}
-                      help={["dokploy_application", "docker.image"]}
-                    />
-                  </div>
-                ) : (
-                  <>
-                    <GitFields
-                      id={id}
-                      source={source}
-                      resource="dokploy_application"
-                      onChange={(next) => setItem(i, { ...app, source: next })}
-                    />
-                    <SelectField
-                      id={`${id}-build-type`}
-                      label="Build type"
-                      value={app.buildType}
-                      options={BUILD_TYPES}
-                      onChange={(buildType) => setItem(i, { ...app, buildType })}
-                      help={["dokploy_application", "build.type"]}
-                    />
-                  </>
-                )}
-                <DomainFields
-                  id={id}
-                  domain={app.domain}
-                  fallback={Domain.parse({ host: `${toLabel(app.name)}.example.com` })}
-                  onChange={(domain) => setItem(i, { ...app, domain })}
-                />
-                <EnvVarsField
-                  id={id}
-                  vars={app.env}
-                  onChange={(env) => setItem(i, { ...app, env })}
-                />
-              </ItemCard>
-            );
-          })}
+          {items.map((app, i) => (
+            <ApplicationItem
+              // oxlint-disable-next-line react/no-array-index-key -- The items have no id. The position is the identity.
+              key={i}
+              app={app}
+              index={i}
+              count={items.length}
+              devExists={devExists}
+              canDuplicate={!list.full}
+              defaultOpen={i === list.added || items.length === 1}
+              actions={list.actions}
+              onChange={setItem}
+            />
+          ))}
         </ul>
       )}
     </FormSection>
   );
-}
+});
+
+const ApplicationItem = memo(function ApplicationItem({
+  app,
+  index,
+  count,
+  devExists,
+  canDuplicate,
+  defaultOpen,
+  actions,
+  onChange,
+}: {
+  app: Application;
+  index: number;
+  count: number;
+  devExists: boolean;
+  canDuplicate: boolean;
+  defaultOpen: boolean;
+  actions: ItemActions;
+  onChange: (index: number, app: Application) => void;
+}) {
+  const id = `applications-${index}`;
+  const source = app.source;
+  return (
+    <ItemCard
+      id={id}
+      tile={source.type}
+      title={app.name}
+      meta={`${app.environment} · ${describe(source)}${app.domain ? ` · ${app.domain.host}` : ""}`}
+      kind="application"
+      index={index}
+      count={count}
+      canDuplicate={canDuplicate}
+      defaultOpen={defaultOpen}
+      actions={actions}
+    >
+      <TextField
+        id={`${id}-name`}
+        label="Name"
+        value={app.name}
+        onChange={(name) => onChange(index, { ...app, name })}
+        schema={NAME}
+        format={FORMAT.name}
+        help={["dokploy_application", "name"]}
+      />
+      <EnvironmentField
+        id={`${id}-environment`}
+        value={app.environment}
+        devExists={devExists}
+        onChange={(environment) => onChange(index, { ...app, environment })}
+        resource="dokploy_application"
+      />
+      <div className="sm:col-span-2">
+        <ChoiceField
+          id={`${id}-source`}
+          label="Source"
+          value={source.type}
+          onChange={(type) => onChange(index, { ...app, source: withSourceType(source, type) })}
+          options={[
+            { value: "github", label: "GitHub", tile: "github" },
+            { value: "gitlab", label: "GitLab", tile: "gitlab" },
+            { value: "docker", label: "Docker image", tile: "docker" },
+          ]}
+        />
+      </div>
+      {source.type === "docker" ? (
+        <div className="sm:col-span-2">
+          <TextField
+            id={`${id}-image`}
+            label="Image"
+            value={source.image}
+            onChange={(image) => onChange(index, { ...app, source: { ...source, image } })}
+            schema={IMAGE}
+            format={FORMAT.image}
+            help={["dokploy_application", "docker.image"]}
+          />
+        </div>
+      ) : (
+        <>
+          <GitFields
+            id={id}
+            source={source}
+            resource="dokploy_application"
+            onChange={(next) => onChange(index, { ...app, source: next })}
+          />
+          <SelectField
+            id={`${id}-build-type`}
+            label="Build type"
+            value={app.buildType}
+            options={BUILD_TYPES}
+            onChange={(buildType) => onChange(index, { ...app, buildType })}
+            help={["dokploy_application", "build.type"]}
+          />
+        </>
+      )}
+      <DomainFields
+        id={id}
+        domain={app.domain}
+        fallback={Domain.parse({ host: `${toLabel(app.name)}.example.com` })}
+        onChange={(domain) => onChange(index, { ...app, domain })}
+      />
+      <EnvVarsField id={id} vars={app.env} onChange={(env) => onChange(index, { ...app, env })} />
+    </ItemCard>
+  );
+});

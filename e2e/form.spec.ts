@@ -156,7 +156,7 @@ test.describe("form", () => {
       await page.getByRole("button", { name: `Remove ${c.kind} ${copy}`, exact: true }).click();
       await expect(list).toHaveCount(0);
       await expect(page.getByRole("tab", { name: c.file, exact: true })).toHaveCount(0);
-      expect(searchOf(page)).toBeUndefined();
+      await expect.poll(() => searchOf(page)).toBeUndefined();
     });
   }
 

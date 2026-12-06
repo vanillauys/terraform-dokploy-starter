@@ -12,10 +12,12 @@ export function ShortcutHelp({
   open,
   onOpenChange,
   shortcuts,
+  extra,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  shortcuts: { keys: string[]; label: string }[];
+  shortcuts: Shortcut[];
+  extra: { keys: string[]; label: string }[];
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -27,7 +29,7 @@ export function ShortcutHelp({
           </DialogDescription>
         </DialogHeader>
         <dl className="flex flex-col divide-y">
-          {shortcuts.map((s) => (
+          {helpRows(shortcuts, extra).map((s) => (
             <div key={s.label} className="flex items-center justify-between gap-4 py-2">
               <dt className="text-sm">{s.label}</dt>
               <dd className="flex shrink-0 gap-1">

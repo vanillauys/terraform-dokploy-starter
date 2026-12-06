@@ -1,11 +1,12 @@
 import { Plus } from "lucide-react";
+import { memo, useCallback } from "react";
 
 import { ElementTile, TILES } from "@/components/element-tile";
 import { Button } from "@/components/ui/button";
-import { type Config, Database, type DatabaseEngine, DatabaseEngine as Engine } from "@/lib/config";
+import { Database, type DatabaseEngine, DatabaseEngine as Engine } from "@/lib/config";
 
 import { ChoiceField, SwitchField, TextField } from "./fields";
-import { EmptyState, FormSection, ItemCard, MAX_ITEMS } from "./form-section";
+import { EmptyState, FormSection, ItemCard, type ItemActions, MAX_ITEMS } from "./form-section";
 import { type Update, useListActions } from "./list";
 import { FORMAT } from "./messages";
 import { EnvironmentField } from "./shared-fields";
@@ -19,9 +20,26 @@ export const ENGINES = Engine.unwrap().unwrap().options;
 
 const CREATES_DATABASE = new Set<DatabaseEngine>(["postgres", "mysql", "mariadb"]);
 
-export function DatabasesSection({ config, update }: { config: Config; update: Update }) {
-  const items = config.databases;
-  const set = (databases: Database[]) => update((c) => ({ ...c, databases }));
+export const DatabasesSection = memo(function DatabasesSection({
+  items,
+  devExists,
+  backupsEnabled,
+  update,
+}: {
+  items: Database[];
+  devExists: boolean;
+  backupsEnabled: boolean;
+  update: Update;
+}) {
+  const set = useCallback(
+    (databases: Database[]) => update((c) => ({ ...c, databases })),
+    [update],
+  );
+  const setItem = useCallback(
+    (i: number, d: Database) =>
+      update((c) => ({ ...c, databases: c.databases.map((old, j) => (j === i ? d : old)) })),
+    [update],
+  );
   const list = useListActions({
     items,
     set,
@@ -31,7 +49,6 @@ export function DatabasesSection({ config, update }: { config: Config; update: U
     rename: (d, name) => ({ ...d, name }),
     addButtonId: "databases-add-postgres",
   });
-  const setItem = (i: number, d: Database) => set(items.map((old, j) => (j === i ? d : old)));
   const addButtons = ENGINES.map((engine) => (
     <Button
       key={engine}
@@ -81,108 +98,140 @@ export function DatabasesSection({ config, update }: { config: Config; update: U
         </EmptyState>
       ) : (
         <ul className="flex flex-col gap-3" aria-label="Databases">
-          {items.map((d, i) => {
-            const id = `databases-${i}`;
-            const resource = `dokploy_${d.engine}`;
-            return (
-              <ItemCard
-                // oxlint-disable-next-line react/no-array-index-key -- The items have no id. The position is the identity.
-                key={i}
-                id={id}
-                tile={d.engine}
-                title={d.name}
-                meta={`${TILES[d.engine].name} · ${d.environment}${d.backup && config.backups.enabled && d.engine !== "redis" ? " · backed up" : ""}`}
-                kind="database"
-                index={i}
-                count={items.length}
-                canDuplicate={!list.full}
-                defaultOpen={i === list.added || items.length === 1}
-                actions={list.actions(i)}
-              >
-                <div className="sm:col-span-2">
-                  <ChoiceField
-                    id={`${id}-engine`}
-                    label="Engine"
-                    value={d.engine}
-                    onChange={(engine) => setItem(i, { ...d, engine })}
-                    options={ENGINES.map((e) => ({ value: e, label: TILES[e].name, tile: e }))}
-                  />
-                </div>
-                <TextField
-                  id={`${id}-name`}
-                  label="Name"
-                  value={d.name}
-                  onChange={(name) => setItem(i, { ...d, name })}
-                  schema={NAME}
-                  format={FORMAT.name}
-                  help={[resource, "name"]}
-                />
-                <EnvironmentField
-                  id={`${id}-environment`}
-                  value={d.environment}
-                  devExists={config.project.dev}
-                  onChange={(environment) => setItem(i, { ...d, environment })}
-                  resource={resource}
-                />
-                {d.engine !== "redis" && (
-                  <>
-                    <TextField
-                      id={`${id}-database-name`}
-                      label="Database name"
-                      value={d.databaseName}
-                      onChange={(databaseName) => setItem(i, { ...d, databaseName })}
-                      schema={DATABASE_NAME}
-                      format={FORMAT.slug}
-                      help={
-                        CREATES_DATABASE.has(d.engine)
-                          ? [resource, "database_name"]
-                          : ["dokploy_backup", "database"]
-                      }
-                      description={
-                        CREATES_DATABASE.has(d.engine)
-                          ? undefined
-                          : "The backup dumps this database."
-                      }
-                    />
-                    <TextField
-                      id={`${id}-user`}
-                      label="User"
-                      value={d.user}
-                      onChange={(user) => setItem(i, { ...d, user })}
-                      schema={USER}
-                      format={FORMAT.slug}
-                      help={[resource, "database_user"]}
-                    />
-                  </>
-                )}
-                <TextField
-                  id={`${id}-docker-image`}
-                  label="Docker image"
-                  value={d.dockerImage}
-                  placeholder="The provider default"
-                  onChange={(dockerImage) => setItem(i, { ...d, dockerImage })}
-                  schema={IMAGE}
-                  format={FORMAT.image}
-                  help={[resource, "docker_image"]}
-                />
-                {d.engine !== "redis" && (
-                  <div className="self-end pb-1">
-                    <SwitchField
-                      id={`${id}-backup`}
-                      label="Back up to S3"
-                      checked={d.backup}
-                      onChange={(backup) => setItem(i, { ...d, backup })}
-                      description={
-                        config.backups.enabled ? undefined : "Turn on S3 backups below to use it."
-                      }
-                    />
-                  </div>
-                )}
-              </ItemCard>
-            );
-          })}
+          {items.map((d, i) => (
+            <DatabaseItem
+              // oxlint-disable-next-line react/no-array-index-key -- The items have no id. The position is the identity.
+              key={i}
+              d={d}
+              index={i}
+              count={items.length}
+              devExists={devExists}
+              backupsEnabled={backupsEnabled}
+              canDuplicate={!list.full}
+              defaultOpen={i === list.added || items.length === 1}
+              actions={list.actions}
+              onChange={setItem}
+            />
+          ))}
         </ul>
       )}
     </FormSection>
   );
-}
+});
+
+const ENGINE_OPTIONS = ENGINES.map((e) => ({ value: e, label: TILES[e].name, tile: e }));
+
+const DatabaseItem = memo(function DatabaseItem({
+  d,
+  index,
+  count,
+  devExists,
+  backupsEnabled,
+  canDuplicate,
+  defaultOpen,
+  actions,
+  onChange,
+}: {
+  d: Database;
+  index: number;
+  count: number;
+  devExists: boolean;
+  backupsEnabled: boolean;
+  canDuplicate: boolean;
+  defaultOpen: boolean;
+  actions: ItemActions;
+  onChange: (index: number, d: Database) => void;
+}) {
+  const id = `databases-${index}`;
+  const resource = `dokploy_${d.engine}`;
+  return (
+    <ItemCard
+      id={id}
+      tile={d.engine}
+      title={d.name}
+      meta={`${TILES[d.engine].name} · ${d.environment}${d.backup && backupsEnabled && d.engine !== "redis" ? " · backed up" : ""}`}
+      kind="database"
+      index={index}
+      count={count}
+      canDuplicate={canDuplicate}
+      defaultOpen={defaultOpen}
+      actions={actions}
+    >
+      <div className="sm:col-span-2">
+        <ChoiceField
+          id={`${id}-engine`}
+          label="Engine"
+          value={d.engine}
+          onChange={(engine) => onChange(index, { ...d, engine })}
+          options={ENGINE_OPTIONS}
+        />
+      </div>
+      <TextField
+        id={`${id}-name`}
+        label="Name"
+        value={d.name}
+        onChange={(name) => onChange(index, { ...d, name })}
+        schema={NAME}
+        format={FORMAT.name}
+        help={[resource, "name"]}
+      />
+      <EnvironmentField
+        id={`${id}-environment`}
+        value={d.environment}
+        devExists={devExists}
+        onChange={(environment) => onChange(index, { ...d, environment })}
+        resource={resource}
+      />
+      {d.engine !== "redis" && (
+        <>
+          <TextField
+            id={`${id}-database-name`}
+            label="Database name"
+            value={d.databaseName}
+            onChange={(databaseName) => onChange(index, { ...d, databaseName })}
+            schema={DATABASE_NAME}
+            format={FORMAT.slug}
+            help={
+              CREATES_DATABASE.has(d.engine)
+                ? [resource, "database_name"]
+                : ["dokploy_backup", "database"]
+            }
+            description={
+              CREATES_DATABASE.has(d.engine) ? undefined : "The backup dumps this database."
+            }
+          />
+          <TextField
+            id={`${id}-user`}
+            label="User"
+            value={d.user}
+            onChange={(user) => onChange(index, { ...d, user })}
+            schema={USER}
+            format={FORMAT.slug}
+            help={[resource, "database_user"]}
+          />
+        </>
+      )}
+      <TextField
+        id={`${id}-docker-image`}
+        label="Docker image"
+        value={d.dockerImage}
+        placeholder="The provider default"
+        onChange={(dockerImage) => onChange(index, { ...d, dockerImage })}
+        schema={IMAGE}
+        format={FORMAT.image}
+        help={[resource, "docker_image"]}
+      />
+      {d.engine !== "redis" && (
+        <div className="self-end pb-1">
+          <SwitchField
+            id={`${id}-backup`}
+            label="Back up to S3"
+            checked={d.backup}
+            onChange={(backup) => onChange(index, { ...d, backup })}
+            description={backupsEnabled ? undefined : "Turn on S3 backups below to use it."}
+          />
+        </div>
+      )}
+    </ItemCard>
+  );
+});

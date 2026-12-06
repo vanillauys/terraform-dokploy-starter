@@ -1,5 +1,7 @@
+import { memo } from "react";
+
 import { ElementTile } from "@/components/element-tile";
-import { Backups, type Config } from "@/lib/config";
+import { Backups } from "@/lib/config";
 
 import { NumberField, SwitchField, TextField } from "./fields";
 import { FormSection } from "./form-section";
@@ -14,11 +16,18 @@ const REGION = Backups.shape.region.unwrap().unwrap();
 const SCHEDULE = Backups.shape.schedule.unwrap().unwrap();
 const KEEP = Backups.shape.keepLatestCount.unwrap().unwrap();
 
-export function BackupsSection({ config, update }: { config: Config; update: Update }) {
-  const b = config.backups;
+export const BackupsSection = memo(function BackupsSection({
+  backups: b,
+  targets,
+  update,
+}: {
+  backups: Backups;
+  /** The count of databases with backups on. */
+  targets: number;
+  update: Update;
+}) {
   const set = (next: Partial<Backups>) =>
     update((c) => ({ ...c, backups: { ...c.backups, ...next } }));
-  const targets = config.databases.filter((d) => d.backup && d.engine !== "redis").length;
 
   let summary = "Nightly database dumps to an S3 bucket.";
   if (b.enabled) {
@@ -113,4 +122,4 @@ export function BackupsSection({ config, update }: { config: Config; update: Upd
       </div>
     </FormSection>
   );
-}
+});

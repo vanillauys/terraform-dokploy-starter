@@ -24,15 +24,16 @@ test.describe("error pages", () => {
     await expect(page.getByText("Start again", { exact: true })).toHaveAttribute("href", "/");
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 
-    // The blocked chunk causes the expected console errors. Each one must name the chunk.
+    // The blocked chunk causes the expected console errors. The browser can also stop a request.
     expect(problems.length).toBeGreaterThan(0);
     for (const problem of problems)
-      expect(problem).toMatch(/routes-|dynamically imported module|500/);
-    problems.length = 0;
+      expect(problem).toMatch(/routes-|dynamically imported module|500|ERR_ABORTED/);
 
     block = false;
     await page.reload();
     await expect(page.getByRole("heading", { level: 1, name: "Dokploy Starter" })).toBeVisible();
+    // The reload can stop a request of the error page, and that report can come late.
+    problems.length = 0;
   });
 
   // Bug: Button with render={<Link />} and nativeButton={false} gives the link role="button", so

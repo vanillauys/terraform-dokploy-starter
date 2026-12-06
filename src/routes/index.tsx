@@ -1,6 +1,17 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { RotateCcw } from "lucide-react";
-import { useMemo, useState } from "react";
+import {
+  lazy,
+  memo,
+  Suspense,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { AboutSection } from "@/components/about-section";
 import { AppHeader } from "@/components/app-header";
@@ -10,13 +21,12 @@ import { ComposeSection } from "@/components/config-form/compose-section";
 import { DatabasesSection } from "@/components/config-form/databases-section";
 import type { Update } from "@/components/config-form/list";
 import { NotificationsSection } from "@/components/config-form/notifications-section";
-import { ProjectSection } from "@/components/config-form/project-section";
+import { ProjectSection, uses } from "@/components/config-form/project-section";
 import { ExportBar, type LinkState } from "@/components/export-bar";
 import { PresetGallery } from "@/components/preset-gallery";
 import { codeRegionId, type CopyState, PreviewPanel } from "@/components/preview/preview-panel";
 import { SummaryStrip } from "@/components/preview/summary-strip";
 import { SectionNav } from "@/components/section-nav";
-import { helpRows, ShortcutHelp } from "@/components/shortcut-help";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { AnnouncerProvider, useAnnounce } from "@/hooks/use-announcer";
@@ -25,8 +35,17 @@ import { type Shortcut, useShortcuts } from "@/hooks/use-shortcuts";
 import { type Config, DEFAULT_CONFIG } from "@/lib/config";
 import { generate } from "@/lib/generator";
 import { PRESETS } from "@/lib/presets";
+import type { ProviderVersion } from "@/lib/provider-versions";
 import { summarize } from "@/lib/summary";
 import { decodeConfig, encodeConfig, SearchParams } from "@/lib/url-state";
+import {
+  clearDueEdit,
+  followUrl,
+  initialUrlSync,
+  readDueEdit,
+  saveDueEdit,
+  wroteUrl,
+} from "@/lib/url-sync";
 import { cn } from "@/lib/utils";
 import { zipFiles, zipName } from "@/lib/zip";
 
@@ -35,44 +54,106 @@ export const Route = createFileRoute("/")({
   component: ConfigurerPage,
 });
 
-function same(a: Config, b: Config): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+const ShortcutHelp = lazy(() =>
+  import("@/components/shortcut-help").then((m) => ({ default: m.ShortcutHelp })),
+);
+
+/** The text of a config without its provider version, to compare it with a preset. */
+function keyOf(config: Config): string {
+  return JSON.stringify({ ...config, version: undefined });
 }
+
+const PRESET_KEYS = PRESETS.map((p) => ({ id: p.id, key: keyOf(p.config) }));
+const DEFAULT_KEY = keyOf(DEFAULT_CONFIG);
+
+/** The wait after the last edit before the page writes the config to the URL. */
+const URL_WRITE_DELAY = 250;
 
 /**
  * The config lives in the URL. The page keeps a copy in state, so that a text field never waits
- * for the router. A URL change that the page did not write (back, forward, a pasted link) wins.
+ * for the router. The page writes an edit to the URL after a short quiet time, and at once before
+ * the page hides. A URL change that the page did not write (back, forward, a pasted link) wins.
  */
 function useConfigState() {
   const { c } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const [state, setState] = useState(() => ({
-    config: decodeConfig(c),
-    seen: c ?? "",
-    pending: [] as string[],
-  }));
+  const router = useRouter();
+  const [state, setState] = useState(() =>
+    initialUrlSync(c ?? "", decodeConfig, readDueEdit(window.location.href)),
+  );
+  const followed = followUrl(state, c ?? "", decodeConfig);
+  if (followed !== state) setState(followed);
 
-  const urlValue = c ?? "";
-  if (urlValue !== state.seen) {
-    const index = state.pending.indexOf(urlValue);
-    setState(
-      index === -1
-        ? { config: decodeConfig(c), seen: urlValue, pending: [] }
-        : { ...state, seen: urlValue, pending: state.pending.slice(index + 1) },
-    );
-  }
+  const latest = useRef(state);
+  useLayoutEffect(() => {
+    latest.current = state;
+  });
 
-  const write = (config: Config, replace: boolean) => {
-    const next = encodeConfig(config);
-    setState((s) => ({ ...s, config, pending: [...s.pending, next ?? ""] }));
-    void navigate({
-      search: next === undefined ? {} : { c: next },
-      replace,
-      resetScroll: false,
-    });
-  };
+  const writeUrl = useCallback(
+    (replace: boolean) => {
+      const { config, synced } = latest.current;
+      if (config === synced) return;
+      const value = encodeConfig(config);
+      latest.current = wroteUrl(latest.current, config, value ?? "");
+      setState((s) => wroteUrl(s, config, value ?? ""));
+      void navigate({
+        search: value === undefined ? {} : { c: value },
+        replace,
+        resetScroll: false,
+      });
+      router.history.flush();
+    },
+    [navigate, router],
+  );
 
-  return { config: state.config, write };
+  /** Writes a due edit to the URL at once. */
+  const flushUrl = useCallback(() => writeUrl(true), [writeUrl]);
+
+  useEffect(() => {
+    if (state.config === state.synced) return;
+    const timer = window.setTimeout(flushUrl, URL_WRITE_DELAY);
+    return () => window.clearTimeout(timer);
+  }, [state.config, state.synced, flushUrl]);
+
+  useEffect(() => {
+    clearDueEdit();
+    // A reload reads the URL before the page hides, so the page also keeps a due edit for it.
+    const onHide = () => {
+      const { config, synced } = latest.current;
+      if (config !== synced) saveDueEdit(window.location.href, encodeConfig(config) ?? "");
+      flushUrl();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") onHide();
+    };
+    window.addEventListener("pagehide", onHide);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [flushUrl]);
+
+  /** Changes the config. The URL follows after a short quiet time. */
+  const update: Update = useCallback(
+    (change) => setState((s) => ({ ...s, config: change(s.config) })),
+    [],
+  );
+
+  /** Writes a config to the URL at once. A new history entry needs `replace: false`. */
+  const commit = useCallback(
+    (config: Config, replace: boolean) => {
+      flushUrl();
+      latest.current = { ...latest.current, config };
+      setState((s) => ({ ...s, config }));
+      writeUrl(replace);
+    },
+    [flushUrl, writeUrl],
+  );
+
+  const getConfig = useCallback(() => latest.current.config, []);
+
+  return { config: state.config, update, commit, getConfig, flushUrl };
 }
 
 function ConfigurerPage() {
@@ -83,7 +164,7 @@ function ConfigurerPage() {
   );
 }
 
-function SchemaStatus() {
+const SchemaStatus = memo(function SchemaStatus() {
   const state = useProviderSchema();
   if (state.status !== "error") return null;
   return (
@@ -98,49 +179,92 @@ function SchemaStatus() {
       </Button>
     </div>
   );
-}
+});
+
+/** The switch between the form and the files on a small screen. */
+const ViewToggle = memo(function ViewToggle({
+  view,
+  resources,
+  onChange,
+}: {
+  view: "form" | "preview";
+  resources: number;
+  onChange: (view: "form" | "preview") => void;
+}) {
+  return (
+    <ToggleGroup
+      aria-label="Show"
+      variant="segmented"
+      spacing={0}
+      value={[view]}
+      onValueChange={(next) => {
+        if (next[0] === "form" || next[0] === "preview") onChange(next[0]);
+      }}
+      className="w-full"
+    >
+      <ToggleGroupItem value="form" className="flex-1" data-testid="view-form">
+        Configure
+      </ToggleGroupItem>
+      <ToggleGroupItem value="preview" className="flex-1" data-testid="view-preview">
+        Files · {resources} resources
+      </ToggleGroupItem>
+    </ToggleGroup>
+  );
+});
 
 function Configurer() {
-  const { config, write } = useConfigState();
+  const { config, update, commit, getConfig, flushUrl } = useConfigState();
   const announce = useAnnounce();
-  const files = useMemo(() => generate(config), [config]);
+  // The preview, the summary, and the preset match follow the deferred config, so that a key press
+  // paints before the files build again.
+  const deferred = useDeferredValue(config);
+  const files = useMemo(() => generate(deferred), [deferred]);
   const summary = useMemo(() => summarize(files), [files]);
   const [activePath, setActivePath] = useState("main.tf");
   const [copyState, setCopyState] = useState<CopyState>("idle");
   const [view, setView] = useState<"form" | "preview">("form");
   const [helpOpen, setHelpOpen] = useState(false);
+  const [helpLoaded, setHelpLoaded] = useState(false);
   const [undo, setUndo] = useState<Config | undefined>(undefined);
   const [saved, setSaved] = useState<string | undefined>(undefined);
   const [linkState, setLinkState] = useState<LinkState>("idle");
 
   const active = files.find((f) => f.path === activePath) ?? files[0];
-  const activePreset = PRESETS.find((p) => same({ ...p.config, version: config.version }, config));
+  const deferredKey = useMemo(() => keyOf(deferred), [deferred]);
+  const activePreset = PRESET_KEYS.find((p) => p.key === deferredKey);
 
-  const update: Update = (change) => {
-    setUndo(undefined);
-    write(change(config), true);
-  };
+  const edit: Update = useCallback(
+    (change) => {
+      setUndo(undefined);
+      update(change);
+    },
+    [update],
+  );
 
-  const selectPreset = (id: string) => {
-    const preset = PRESETS.find((p) => p.id === id);
-    if (!preset) return;
-    setUndo(undefined);
-    write({ ...preset.config, version: config.version }, false);
-    announce(`Loaded the preset ${preset.title}.`);
-  };
+  const selectPreset = useCallback(
+    (id: string) => {
+      const preset = PRESETS.find((p) => p.id === id);
+      if (!preset) return;
+      setUndo(undefined);
+      commit({ ...preset.config, version: getConfig().version }, false);
+      announce(`Loaded the preset ${preset.title}.`);
+    },
+    [commit, getConfig, announce],
+  );
 
   const reset = () => {
-    setUndo(config);
-    write({ ...DEFAULT_CONFIG, version: config.version }, false);
+    const current = getConfig();
+    setUndo(current);
+    commit({ ...DEFAULT_CONFIG, version: current.version }, false);
     announce("Reset to the default config. Select Undo to get your config back.");
   };
 
-  const selectFile = (path: string) => {
+  const selectFile = useCallback((path: string) => {
     setActivePath(path);
     setCopyState("idle");
-  };
+  }, []);
 
-  const copy = async () => {
+  const copy = useCallback(async () => {
     if (!active) return;
     try {
       await navigator.clipboard.writeText(active.content);
@@ -159,11 +283,14 @@ function Configurer() {
       announce("The clipboard is blocked. The text is selected. Press Control C to copy it.");
     }
     window.setTimeout(() => setCopyState((s) => (s === "copied" ? "idle" : s)), 2000);
-  };
+  }, [active, announce]);
 
-  const download = () => {
-    const name = zipName(config.project.name);
-    const url = URL.createObjectURL(new Blob([zipFiles(files)], { type: "application/zip" }));
+  const download = useCallback(() => {
+    const current = getConfig();
+    const name = zipName(current.project.name);
+    const url = URL.createObjectURL(
+      new Blob([zipFiles(generate(current))], { type: "application/zip" }),
+    );
     const link = document.createElement("a");
     link.href = url;
     link.download = name;
@@ -171,9 +298,10 @@ function Configurer() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     setSaved(name);
     announce(`Saved ${name}. Unzip it, then run terraform init, plan, and apply.`);
-  };
+  }, [getConfig, announce]);
 
-  const copyLink = async () => {
+  const copyLink = useCallback(async () => {
+    flushUrl();
     try {
       await navigator.clipboard.writeText(window.location.href);
       setLinkState("copied");
@@ -183,19 +311,34 @@ function Configurer() {
       announce("The clipboard is blocked. Copy the link from the address bar.");
     }
     window.setTimeout(() => setLinkState((s) => (s === "copied" ? "idle" : s)), 2000);
-  };
+  }, [flushUrl, announce]);
 
-  const share = async () => {
+  const share = useCallback(async () => {
+    flushUrl();
     try {
       await navigator.share({
-        title: `${config.project.name} on Dokploy`,
+        title: `${getConfig().project.name} on Dokploy`,
         url: window.location.href,
       });
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       await copyLink();
     }
-  };
+  }, [flushUrl, getConfig, copyLink]);
+
+  const onVersionChange = useCallback(
+    (version: ProviderVersion) => edit((c) => ({ ...c, version })),
+    [edit],
+  );
+  const showHelp = useCallback(() => {
+    setHelpLoaded(true);
+    setHelpOpen(true);
+  }, []);
+  const onCopy = useCallback(() => void copy(), [copy]);
+  const onCopyLink = useCallback(() => void copyLink(), [copyLink]);
+  const onShare = useCallback(() => void share(), [share]);
+  const onDismiss = useCallback(() => setSaved(undefined), []);
+  const header = useMemo(() => <SummaryStrip summary={summary} />, [summary]);
 
   const step = (by: number) => {
     const i = files.findIndex((f) => f.path === active?.path);
@@ -215,8 +358,8 @@ function Configurer() {
 
   const shortcuts: Shortcut[] = [
     { key: "s", label: "Download the files as a .zip", run: download },
-    { key: "l", label: "Copy the link to this config", run: () => void copyLink() },
-    { key: "c", label: "Copy the current file", run: () => void copy() },
+    { key: "l", label: "Copy the link to this config", run: onCopyLink },
+    { key: "c", label: "Copy the current file", run: onCopy },
     { key: "]", label: "Show the next file", run: () => step(1) },
     { key: "[", label: "Show the previous file", run: () => step(-1) },
     ...files.slice(0, 9).map((f, i) => ({
@@ -243,7 +386,7 @@ function Configurer() {
       },
     },
     { key: "f", label: "Go to the file contents", run: showFiles },
-    { key: "?", label: "Show the keyboard shortcuts", run: () => setHelpOpen(true) },
+    { key: "?", label: "Show the keyboard shortcuts", run: showHelp },
   ];
   useShortcuts(shortcuts);
 
@@ -260,8 +403,8 @@ function Configurer() {
         </a>
         <AppHeader
           version={config.version}
-          onVersionChange={(version) => update((c) => ({ ...c, version }))}
-          onShowShortcuts={() => setHelpOpen(true)}
+          onVersionChange={onVersionChange}
+          onShowShortcuts={showHelp}
         />
         <main className="mx-auto grid w-full max-w-screen-2xl flex-1 gap-6 lg:min-h-0 lg:grid-cols-2 lg:grid-rows-main lg:gap-x-8 lg:gap-y-3 lg:px-6">
           <div
@@ -275,7 +418,7 @@ function Configurer() {
             <PresetGallery activeId={activePreset?.id} onSelect={selectPreset} />
             <div className="flex flex-col gap-10">
               <div className="sticky top-0 z-10 -mx-1 flex items-center justify-between gap-2 border-b bg-background/90 px-1 py-2 backdrop-blur-sm lg:-top-6">
-                <SectionNav config={config} />
+                <SectionNav config={deferred} />
                 {undo ? (
                   <div
                     className="flex shrink-0 motion-preset-fade items-center gap-2 text-sm"
@@ -286,7 +429,7 @@ function Configurer() {
                       size="sm"
                       variant="outline"
                       onClick={() => {
-                        write(undo, true);
+                        commit(undo, true);
                         setUndo(undefined);
                         announce("Restored your config.");
                       }}
@@ -300,7 +443,7 @@ function Configurer() {
                     size="sm"
                     variant="ghost"
                     onClick={reset}
-                    disabled={same(config, { ...DEFAULT_CONFIG, version: config.version })}
+                    disabled={deferredKey === DEFAULT_KEY}
                     data-testid="reset"
                   >
                     <RotateCcw aria-hidden="true" data-icon="inline-start" />
@@ -309,12 +452,36 @@ function Configurer() {
                 )}
               </div>
               <SchemaStatus />
-              <ProjectSection config={config} update={update} />
-              <ApplicationsSection config={config} update={update} />
-              <ComposeSection config={config} update={update} />
-              <DatabasesSection config={config} update={update} />
-              <BackupsSection config={config} update={update} />
-              <NotificationsSection config={config} update={update} />
+              <ProjectSection
+                project={config.project}
+                githubSettings={config.github}
+                gitlabSettings={config.gitlab}
+                github={uses(config, "github")}
+                gitlab={uses(config, "gitlab")}
+                update={edit}
+              />
+              <ApplicationsSection
+                items={config.applications}
+                devExists={config.project.dev}
+                update={edit}
+              />
+              <ComposeSection
+                items={config.composes}
+                devExists={config.project.dev}
+                update={edit}
+              />
+              <DatabasesSection
+                items={config.databases}
+                devExists={config.project.dev}
+                backupsEnabled={config.backups.enabled}
+                update={edit}
+              />
+              <BackupsSection
+                backups={config.backups}
+                targets={config.databases.filter((d) => d.backup && d.engine !== "redis").length}
+                update={edit}
+              />
+              <NotificationsSection items={config.notifications} update={edit} />
             </div>
           </div>
           <div
@@ -329,8 +496,8 @@ function Configurer() {
               active={active}
               onActiveChange={selectFile}
               copyState={copyState}
-              onCopy={() => void copy()}
-              header={<SummaryStrip summary={summary} />}
+              onCopy={onCopy}
+              header={header}
             />
           </div>
           <div className="fixed inset-x-0 bottom-0 z-20 flex flex-col gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur-sm lg:static lg:col-start-2 lg:border-0 lg:bg-transparent lg:px-0 lg:pt-0 lg:pb-6 lg:backdrop-blur-none">
@@ -340,36 +507,25 @@ function Configurer() {
               linkState={linkState}
               canShare={"share" in navigator}
               onDownload={download}
-              onCopyLink={() => void copyLink()}
-              onShare={() => void share()}
-              onDismiss={() => setSaved(undefined)}
+              onCopyLink={onCopyLink}
+              onShare={onShare}
+              onDismiss={onDismiss}
             />
             <nav aria-label="View" className="lg:hidden">
-              <ToggleGroup
-                aria-label="Show"
-                variant="segmented"
-                spacing={0}
-                value={[view]}
-                onValueChange={(next) => {
-                  if (next[0] === "form" || next[0] === "preview") setView(next[0]);
-                }}
-                className="w-full"
-              >
-                <ToggleGroupItem value="form" className="flex-1" data-testid="view-form">
-                  Configure
-                </ToggleGroupItem>
-                <ToggleGroupItem value="preview" className="flex-1" data-testid="view-preview">
-                  Files · {summary.resources} resources
-                </ToggleGroupItem>
-              </ToggleGroup>
+              <ViewToggle view={view} resources={summary.resources} onChange={setView} />
             </nav>
           </div>
         </main>
-        <ShortcutHelp
-          open={helpOpen}
-          onOpenChange={setHelpOpen}
-          shortcuts={helpRows(shortcuts, [{ keys: ["D"], label: "Switch the theme" }])}
-        />
+        {helpLoaded && (
+          <Suspense fallback={null}>
+            <ShortcutHelp
+              open={helpOpen}
+              onOpenChange={setHelpOpen}
+              shortcuts={shortcuts}
+              extra={[{ keys: ["D"], label: "Switch the theme" }]}
+            />
+          </Suspense>
+        )}
       </div>
       <AboutSection />
     </ProviderSchemaProvider>

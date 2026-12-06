@@ -62,10 +62,11 @@ export function EmptyState({ children, actions }: { children: ReactNode; actions
   );
 }
 
+/** The actions of the items of one list. Each one takes the position of the item. */
 export interface ItemActions {
-  onMove: (to: number) => void;
-  onDuplicate: () => void;
-  onRemove: () => void;
+  onMove: (index: number, to: number) => void;
+  onDuplicate: (index: number) => void;
+  onRemove: (index: number) => void;
 }
 
 /** One list item: a header that opens the details, and the item actions. */
@@ -95,6 +96,8 @@ export function ItemCard({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  // The fields mount on the first open and stay, so that a closed item costs little to render.
+  const [visited, setVisited] = useState(defaultOpen);
   return (
     <li
       data-testid={id}
@@ -106,7 +109,10 @@ export function ItemCard({
           id={`${id}-toggle`}
           aria-expanded={open}
           aria-controls={`${id}-body`}
-          onClick={() => setOpen(!open)}
+          onClick={() => {
+            setOpen(!open);
+            setVisited(true);
+          }}
           className="group/toggle flex min-w-0 flex-1 items-center gap-3 rounded-md py-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <ElementTile kind={tile} />
@@ -131,7 +137,7 @@ export function ItemCard({
             size="icon-sm"
             aria-label={`Move ${kind} ${title} up`}
             disabled={index === 0}
-            onClick={() => actions.onMove(index - 1)}
+            onClick={() => actions.onMove(index, index - 1)}
             data-testid={`${id}-move-up`}
           >
             <ArrowUp aria-hidden="true" />
@@ -141,7 +147,7 @@ export function ItemCard({
             size="icon-sm"
             aria-label={`Move ${kind} ${title} down`}
             disabled={index === count - 1}
-            onClick={() => actions.onMove(index + 1)}
+            onClick={() => actions.onMove(index, index + 1)}
             data-testid={`${id}-move-down`}
           >
             <ArrowDown aria-hidden="true" />
@@ -151,7 +157,7 @@ export function ItemCard({
             size="icon-sm"
             aria-label={`Duplicate ${kind} ${title}`}
             disabled={!canDuplicate}
-            onClick={actions.onDuplicate}
+            onClick={() => actions.onDuplicate(index)}
             data-testid={`${id}-duplicate`}
           >
             <CopyPlus aria-hidden="true" />
@@ -160,7 +166,7 @@ export function ItemCard({
             variant="ghost"
             size="icon-sm"
             aria-label={`Remove ${kind} ${title}`}
-            onClick={actions.onRemove}
+            onClick={() => actions.onRemove(index)}
             data-testid={`${id}-remove`}
           >
             <Trash2 aria-hidden="true" />
@@ -173,7 +179,7 @@ export function ItemCard({
         hidden={!open}
         className="motion-preset-fade border-t px-4 pt-4 pb-5 motion-duration-200"
       >
-        <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+        {visited && <div className="grid gap-4 sm:grid-cols-2">{children}</div>}
       </fieldset>
     </li>
   );

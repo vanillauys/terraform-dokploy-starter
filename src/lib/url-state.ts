@@ -22,39 +22,53 @@ export type SearchParams = z.infer<typeof SearchParams>;
 const PREFIX = "1.";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
-const Json: z.ZodType<Json> = z.lazy(() =>
-  z.union([
-    z.null(),
-    z.boolean(),
-    z.number(),
-    z.string(),
-    z.array(Json),
-    z.record(z.string(), Json),
-  ]),
-);
 
-const ITEM_DEFAULTS: Record<string, (item: Json) => Json> = {
-  applications: () => toJson(Application.parse({})),
-  composes: () => toJson(Compose.parse({})),
-  databases: () => toJson(Database.parse({})),
+/** Gives the JSON form of a typed value, with the rules of `JSON.stringify`, without a text round trip. */
+function toJson(value: unknown): Json | undefined {
+  if (value === null || typeof value === "boolean" || typeof value === "string") return value;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (Array.isArray(value)) return value.map((item) => toJson(item) ?? null);
+  if (typeof value !== "object") return undefined;
+  const out: { [key: string]: Json } = {};
+  for (const [k, v] of Object.entries(value)) {
+    const json = toJson(v);
+    if (json !== undefined) out[k] = json;
+  }
+  return out;
+}
+
+const DEFAULT_JSON = toJson(DEFAULT_CONFIG);
+const APPLICATION = toJson(Application.parse({}));
+const COMPOSE = toJson(Compose.parse({}));
+const DATABASE = toJson(Database.parse({}));
+const DISCORD = toJson(DiscordNotification.parse({ type: "discord" }));
+const SLACK = toJson(SlackNotification.parse({ type: "slack" }));
+const EMAIL = toJson(EmailNotification.parse({ type: "email" }));
+
+const ITEM_DEFAULTS: Record<string, (item: Json) => Json | undefined> = {
+  applications: () => APPLICATION,
+  composes: () => COMPOSE,
+  databases: () => DATABASE,
   notifications: (item) => {
     const type = isObject(item) ? item.type : undefined;
-    if (type === "slack") return toJson(SlackNotification.parse({ type }));
-    if (type === "email") return toJson(EmailNotification.parse({ type }));
-    return toJson(DiscordNotification.parse({ type: "discord" }));
+    if (type === "slack") return SLACK;
+    if (type === "email") return EMAIL;
+    return DISCORD;
   },
 };
-
-function toJson(value: unknown): Json {
-  return Json.parse(JSON.parse(JSON.stringify(value)));
-}
 
 function isObject(value: Json | undefined): value is { [key: string]: Json } {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function same(a: Json | undefined, b: Json | undefined): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  if (a === b) return true;
+  if (Array.isArray(a)) {
+    return Array.isArray(b) && a.length === b.length && a.every((item, i) => same(item, b[i]));
+  }
+  if (!isObject(a) || !isObject(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => k in b && same(a[k], b[k]));
 }
 
 /**
@@ -96,7 +110,8 @@ function fromBase64Url(text: string): Uint8Array {
 
 /** Returns the `c` search value of a config, or undefined for the default config. */
 export function encodeConfig(config: Config): string | undefined {
-  const pruned = prune(toJson(config), toJson(DEFAULT_CONFIG));
+  const json = toJson(config);
+  const pruned = json === undefined ? undefined : prune(json, DEFAULT_JSON);
   if (pruned === undefined || (isObject(pruned) && Object.keys(pruned).length === 0)) {
     return undefined;
   }
