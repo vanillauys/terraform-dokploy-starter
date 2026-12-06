@@ -6,6 +6,7 @@ import { DANGLING_INDEX, type ExtraResource, value as v } from "@/lib/resources/
 import { decodeConfig } from "@/lib/url-state";
 
 import {
+  codeRegion,
   download,
   expect,
   expectPreview,
@@ -33,6 +34,11 @@ function resource(key: string, type: string, attributes: ExtraResource["attribut
 
 const APP: Application = Application.parse({ name: "web" });
 const API: Application = Application.parse({ name: "api" });
+
+/** The code view after the highlighter loads. */
+function highlighted(page: Page) {
+  return codeRegion(page).locator('pre[data-highlighted="true"]');
+}
 
 /** Moves the focus to the page body, so that the page shortcuts work. */
 async function focusBody(page: Page): Promise<void> {
@@ -102,6 +108,7 @@ test.describe("the resource picker", () => {
     await expect(page.getByTestId("picker-port")).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Enter");
     await expect(page.locator("#resources-0-name")).toBeFocused();
+    await expect(page.getByTestId("resource-picker")).toHaveCount(0);
     await expect(page.locator("#resources-0-attr-published_port")).toHaveValue("9100");
 
     await focusBody(page);
@@ -111,6 +118,7 @@ test.describe("the resource picker", () => {
     await expect(input).toHaveAttribute("aria-activedescendant", "picker-tag");
     await page.keyboard.press("Shift+Enter");
     await expect(page.locator("#resources-1-name")).toBeFocused();
+    await expect(page.getByTestId("resource-picker")).toHaveCount(0);
     await expect
       .poll(() => configOf(page).resources.map((r) => [r.type, r.attributes]))
       .toEqual([
@@ -498,10 +506,13 @@ test.describe("resources.tf", () => {
     await page.getByTestId("copy-link").click();
     const link = await page.evaluate(() => navigator.clipboard.readText());
     expect(link).toBe(page.url());
+    // A navigation stops the requests of the highlighter, so wait for it first.
+    await expect(highlighted(page)).toBeVisible();
     await page.reload();
     await openPart(page, "resources");
     await expand(page, "resources-1");
     await expect(page.locator("#resources-1-attr-username")).toHaveValue("deploy-bot");
+    await expect(highlighted(page)).toBeVisible();
     await page.goto(link);
     await expect(tile(page, "resources")).toHaveAccessibleName("Resources 2 resources");
   });

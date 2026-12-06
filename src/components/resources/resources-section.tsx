@@ -1,5 +1,5 @@
 import { CircleAlert, Plus, Search } from "lucide-react";
-import { lazy, memo, Suspense, useCallback, useRef, useState } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 import { TextField } from "@/components/config-form/fields";
 import {
@@ -83,6 +83,11 @@ export const ResourcesSection = memo(function ResourcesSection({
     setPickerOpen(true);
     setPickerLoaded(true);
   }
+  // The list focuses a new item before the dialog closes. Then the dialog does not call
+  // finalFocus, so clear the old target each time the picker opens.
+  useEffect(() => {
+    if (pickerOpen) focusAfter.current = undefined;
+  }, [pickerOpen]);
 
   const set = useCallback(
     (items: ExtraResource[]) => update((c) => ({ ...c, resources: items })),
