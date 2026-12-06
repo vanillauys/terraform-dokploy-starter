@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { DEFAULT_PROVIDER_VERSION, ProviderVersion } from "@/lib/provider-versions";
+import { ExtraAttributes, ExtraResources } from "@/lib/resources/model";
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]*$/;
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -43,6 +44,7 @@ export const Domain = z.object({
   host: hostname("app.example.com"),
   port: port(3000),
   https: flag(true),
+  extra: ExtraAttributes,
 });
 export type Domain = z.infer<typeof Domain>;
 
@@ -106,6 +108,7 @@ export const Application = z.object({
   buildType: BuildType,
   domain: Domain.nullable().default(null).catch(null),
   env: items(EnvVar, 50),
+  extra: ExtraAttributes,
 });
 export type Application = z.infer<typeof Application>;
 
@@ -124,6 +127,7 @@ export const Compose = z.object({
     .default("./docker-compose.yml")
     .catch("./docker-compose.yml"),
   domain: ComposeDomain.nullable().default(null).catch(null),
+  extra: ExtraAttributes,
 });
 export type Compose = z.infer<typeof Compose>;
 
@@ -145,6 +149,7 @@ export const Database = z.object({
   dockerImage: z.string().trim().max(255).regex(/^\S*$/).default("").catch(""),
   /** Adds a `dokploy_backup` when `backups.enabled` is true. The generator ignores it for redis. */
   backup: flag(false),
+  extra: ExtraAttributes,
 });
 export type Database = z.infer<typeof Database>;
 
@@ -157,6 +162,10 @@ export const Backups = z.object({
   region: slug("us-east-1"),
   schedule: z.string().trim().max(100).regex(CRON).default("0 3 * * *").catch("0 3 * * *"),
   keepLatestCount: z.number().int().min(1).max(1000).default(7).catch(7),
+  /** More attributes for the `dokploy_destination` block. */
+  destinationExtra: ExtraAttributes,
+  /** More attributes for each `dokploy_backup` block. */
+  backupExtra: ExtraAttributes,
 });
 export type Backups = z.infer<typeof Backups>;
 
@@ -178,12 +187,14 @@ export const DiscordNotification = z.object({
   type: z.literal("discord"),
   name: name("discord"),
   events,
+  extra: ExtraAttributes,
 });
 export const SlackNotification = z.object({
   type: z.literal("slack"),
   name: name("slack"),
   channel: text(80, "#deploys"),
   events,
+  extra: ExtraAttributes,
 });
 export const EmailNotification = z.object({
   type: z.literal("email"),
@@ -198,6 +209,7 @@ export const EmailNotification = z.object({
     .max(MAX_ITEMS)
     .catch(["ops@example.com"]),
   events,
+  extra: ExtraAttributes,
 });
 export const Notification = z.discriminatedUnion("type", [
   DiscordNotification,
@@ -211,6 +223,9 @@ export const Project = z.object({
   description: text(255, "Managed by Terraform"),
   /** Adds a `dev` environment beside the default `production` environment. */
   dev: flag(true),
+  extra: ExtraAttributes,
+  /** More attributes for the `dokploy_environment.dev` block. */
+  devExtra: ExtraAttributes,
 });
 export type Project = z.infer<typeof Project>;
 
@@ -240,6 +255,8 @@ export const Config = z.object({
   databases: items(Database),
   backups: Backups.catch(() => Backups.parse({})),
   notifications: items(Notification),
+  /** Resources and data sources of any type of the provider, beside the preset blocks. */
+  resources: ExtraResources,
 });
 export type Config = z.infer<typeof Config>;
 
