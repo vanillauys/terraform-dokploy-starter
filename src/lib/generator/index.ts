@@ -1,5 +1,6 @@
 import type { Config } from "@/lib/config";
 import { attr, block, type BodyItem, bool, object, print, ref, str } from "@/lib/hcl";
+import { type GenerateOptions, resourcesFile } from "@/lib/resources/render";
 
 import { Context } from "./context";
 import { readme } from "./readme";
@@ -17,7 +18,10 @@ export interface GeneratedFile {
   content: string;
 }
 
-export function generate(config: Config): GeneratedFile[] {
+export type { GenerateOptions, Problem, ProblemOwner } from "@/lib/resources/render";
+
+/** Writes the files of a config. Pass the provider schema to write the extra resources and attributes. */
+export function generate(config: Config, options: GenerateOptions = {}): GeneratedFile[] {
   const ctx = new Context();
   const endpoint = ctx.variable("dokploy_endpoint", {
     description: "The URL of the Dokploy server, for example https://dokploy.example.com.",
@@ -67,6 +71,15 @@ export function generate(config: Config): GeneratedFile[] {
     ["backups.tf", backupsFile(config, ctx, databases.resources)],
     ["notifications.tf", notificationsFile(config, ctx)],
   ];
+  tf.push([
+    "resources.tf",
+    resourcesFile(
+      config,
+      ctx,
+      tf.flatMap(([, items]) => items),
+      options,
+    ),
+  ]);
 
   const variables = ctx.variables.map((v) =>
     block(
