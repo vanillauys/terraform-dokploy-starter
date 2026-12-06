@@ -1,7 +1,6 @@
 import { DEFAULT_CONFIG } from "@/lib/config";
-import { generate } from "@/lib/generator";
 
-import { expect, listedFiles, open, test } from "./fixtures";
+import { expect, listedFiles, open, test, generate } from "./fixtures";
 
 test.describe("load", () => {
   test("the default page shows one h1 and the landmarks", async ({ page, isMobile }) => {

@@ -1,11 +1,19 @@
 import type { Page } from "@playwright/test";
 
-import { generate } from "@/lib/generator";
 import { PRESETS } from "@/lib/presets";
 import { summarize } from "@/lib/summary";
 import { decodeConfig } from "@/lib/url-state";
 
-import { expect, expectPreview, fileOf, listedFiles, open, searchOf, test } from "./fixtures";
+import {
+  expect,
+  expectPreview,
+  fileOf,
+  listedFiles,
+  open,
+  searchOf,
+  test,
+  generate,
+} from "./fixtures";
 
 function dialog(page: Page) {
   return page.getByRole("dialog", { name: "Start from a preset" });
@@ -35,12 +43,12 @@ function stat(page: Page, id: string) {
 }
 
 test.describe("presets", () => {
-  test("the dialog shows the 8 presets and none is active", async ({ page }) => {
+  test("the dialog shows the 10 presets and none is active", async ({ page }) => {
     await open(page);
     await openDialog(page);
     const buttons = dialog(page).getByRole("list", { name: "Presets" }).getByRole("button");
     await expect(buttons).toHaveCount(PRESETS.length);
-    expect(PRESETS).toHaveLength(8);
+    expect(PRESETS).toHaveLength(10);
     for (const button of await buttons.all()) {
       await expect(button).toHaveAttribute("aria-pressed", "false");
     }
@@ -71,7 +79,7 @@ test.describe("presets", () => {
 
   test("back and forward restore the previous preset", async ({ page }) => {
     await open(page);
-    const [first, second] = [PRESETS[1], PRESETS[7]];
+    const [first, second] = [PRESETS[1], PRESETS.find((p) => p.id === "full-stack")];
     if (!first || !second) throw new Error("The presets changed.");
     await choose(page, first.title);
     await expect(page.getByTestId("preset-status")).toHaveText(`Preset: ${first.title}`);

@@ -149,4 +149,100 @@ test.describe("Terraform proof of the UI path", () => {
 
     await downloadAndValidate(page);
   });
+
+  test("extra resources and More settings built in the UI pass terraform validate", async ({
+    page,
+  }) => {
+    await open(page);
+    await openPart(page, "services");
+    await page.getByTestId("applications-add-docker").click();
+    const app = page.getByTestId("applications-0");
+    await app.getByLabel("Image", { exact: true }).fill("ghcr.io/acme/api:1.2");
+    await page.getByTestId("applications-0-extra-toggle").click();
+    await page.getByTestId("applications-0-extra-more").click();
+    await page.getByTestId("applications-0-extra-more-filter").fill("memory");
+    await page.locator("#applications-0-extra-memory_limit").fill("512m");
+
+    await openPart(page, "resources");
+    const add = async (query: string, option: string) => {
+      await page.getByTestId("resources-add").click();
+      await page.getByTestId("resource-picker-input").fill(query);
+      await page.getByTestId(option).click();
+      await expect(page.getByTestId("resource-picker")).toHaveCount(0);
+    };
+    // Each example links to the application and to the SSH key, so the references are real.
+    await add("port", "picker-port");
+    await add("mount", "picker-mount");
+    await add("redirect", "picker-redirect");
+    await add("schedule", "picker-schedule");
+    await add("ssh key", "picker-ssh_key");
+    await add("server", "picker-server");
+    await add("registry", "picker-registry");
+    await add("network", "picker-network");
+    await add("destination", "picker-destination");
+
+    // An input variable.
+    const user = "resources-6-attr-username";
+    await page.getByTestId(`${user}-source`).click();
+    await page.getByTestId(`${user}-source-variable`).click();
+    await expect
+      .poll(() => decodeConfig(searchOf(page)).resources[6]?.attributes.username)
+      .toEqual({ kind: "variable" });
+    await page.locator(`#${user}-description`).fill("The user of the registry");
+    await expect
+      .poll(() => decodeConfig(searchOf(page)).resources[6]?.attributes.username)
+      .toEqual({ kind: "variable", description: "The user of the registry" });
+    // A nested object.
+    const ipam = "resources-7-attr-ipam";
+    if ((await page.getByTestId(`${ipam}-add`).count()) > 0) {
+      await page.getByTestId(`${ipam}-add`).click();
+    }
+    await page.locator(`#${ipam}-driver`).fill("default");
+    // A list.
+    const flags = "resources-8-attr-additional_flags";
+    await page.getByTestId(`${flags}-add`).click();
+    await page.locator(`#${flags}-1`).fill("--fast-list");
+
+    await expect
+      .poll(() => decodeConfig(searchOf(page)).resources[8]?.attributes.additional_flags)
+      .toEqual({
+        kind: "list",
+        items: [
+          { kind: "string", value: "--s3-no-check-bucket" },
+          { kind: "string", value: "--fast-list" },
+        ],
+      });
+    await expect
+      .poll(() => decodeConfig(searchOf(page)).resources[7]?.attributes.ipam)
+      .toMatchObject({
+        kind: "object",
+        attributes: { driver: { kind: "string", value: "default" } },
+      });
+    const config = decodeConfig(searchOf(page));
+    expect(config.resources.map((r) => r.type)).toEqual([
+      "dokploy_port",
+      "dokploy_mount",
+      "dokploy_redirect",
+      "dokploy_schedule",
+      "dokploy_ssh_key",
+      "dokploy_server",
+      "dokploy_registry",
+      "dokploy_network",
+      "dokploy_destination",
+    ]);
+    expect(config.resources[0]?.attributes.application_id).toEqual({
+      kind: "ref",
+      target: { kind: "application", index: 0 },
+      attribute: "id",
+    });
+    expect(config.resources[5]?.attributes.ssh_key_id).toMatchObject({ kind: "ref" });
+    expect(config.resources[6]?.attributes.password).toEqual({ kind: "secret" });
+    expect(config.resources[6]?.attributes.username).toMatchObject({ kind: "variable" });
+    expect(config.applications[0]?.extra).toEqual({
+      memory_limit: { kind: "string", value: "512m" },
+    });
+    await expect(page.getByTestId("tile-resources")).not.toHaveAccessibleName(/Check a field/);
+
+    await downloadAndValidate(page);
+  });
 });

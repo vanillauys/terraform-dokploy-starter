@@ -17,6 +17,11 @@ import { parseArgs } from "node:util";
 
 import { chromium, type Page } from "playwright-core";
 
+import type { Config } from "@/lib/config";
+import { PRESETS } from "@/lib/presets";
+import { value as v } from "@/lib/resources/model";
+import { encodeConfig } from "@/lib/url-state";
+
 const { values: args } = parseArgs({
   options: {
     url: { type: "string", default: "http://localhost:4317" },
@@ -31,6 +36,24 @@ const BASE = args.url ?? "http://localhost:4317";
 const RUNS = Number(args.runs);
 const TEXT = "abcdefghijklmnopqrstuvwxyz0123";
 const KEY_DELAY = 100;
+
+/** The app-extras preset with 11 more ports: 15 extra resources and an extra map on the app. */
+function extrasConfig(): string {
+  const base = PRESETS.find((p) => p.id === "app-extras")?.config;
+  if (base === undefined) throw new Error("The app-extras preset is gone.");
+  const ports = Array.from({ length: 11 }, (_, i) => ({
+    key: `port${i + 1}`,
+    type: "dokploy_port",
+    name: `port${i + 1}`,
+    attributes: {
+      application_id: v.ref({ kind: "application", index: 0 }),
+      published_port: v.number(9200 + i),
+      target_port: v.number(9200 + i),
+    },
+  }));
+  const config: Config = { ...base, resources: [...base.resources, ...ports] };
+  return `/?c=${encodeConfig(config) ?? ""}`;
+}
 
 interface Sample {
   type: string;
@@ -286,6 +309,19 @@ async function measure(rate: number) {
     runs.push({ project, deep });
   }
 
+  // Typing in a resource form, on a config with 15 extra resources.
+  await page.goto(`${BASE}${extrasConfig()}`, { waitUntil: "load" });
+  await page.getByTestId("preset-open").waitFor();
+  await show(page, "resources");
+  await page.locator("#resources-3-toggle").click();
+  await page.getByTestId("resources-3-attr-command").waitFor();
+  await settle(page);
+  const resourceRuns = [];
+  for (let run = 0; run < RUNS; run++) {
+    // oxlint-disable-next-line no-await-in-loop -- The runs must not overlap.
+    resourceRuns.push(await typeInto(page, "resources-3-attr-command"));
+  }
+
   await show(page, "project");
   const preview = await previewDelay(page, "project-name", "zqxjk");
   const toggle = await clickTime(page, "project-dev");
@@ -297,7 +333,7 @@ async function measure(rate: number) {
   const fileTab = await clickTime(page, "file-tab-variables.tf");
   const clicks = { toggle, tile, addDatabase, presetSwitch, fileTab };
   await browser.close();
-  return { rate, load, runs, previewMs: preview, clicks, errors };
+  return { rate, load, runs, resourceRuns, previewMs: preview, clicks, errors };
 }
 
 const results = [];
@@ -310,6 +346,9 @@ for (const rate of (args.throttle ?? "1,4").split(",").map(Number)) {
   result.runs.forEach((r, i) => {
     console.log(`run ${i + 1} project-name`, JSON.stringify(r.project));
     console.log(`run ${i + 1} deep field  `, JSON.stringify(r.deep));
+  });
+  result.resourceRuns.forEach((r, i) => {
+    console.log(`run ${i + 1} resource form`, JSON.stringify(r));
   });
   console.log("preview update", result.previewMs);
   for (const [name, c] of Object.entries(result.clicks)) {

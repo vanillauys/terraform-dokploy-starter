@@ -1,5 +1,4 @@
 import { DEFAULT_CONFIG } from "@/lib/config";
-import { generate } from "@/lib/generator";
 import { PRESETS } from "@/lib/presets";
 import { UI_STATE_KEY } from "@/lib/ui-state";
 
@@ -16,10 +15,11 @@ import {
   type Part,
   test,
   tile,
+  generate,
 } from "./fixtures";
 
 const FULL_STACK = PRESETS.find((p) => p.id === "full-stack")?.config ?? DEFAULT_CONFIG;
-const PARTS: Part[] = ["project", "services", "databases", "backups", "notifications"];
+const PARTS: Part[] = ["project", "services", "databases", "backups", "notifications", "resources"];
 
 test.describe("builder tiles", () => {
   test("a click on a tile opens its panel, and only one panel shows", async ({ page }) => {
@@ -44,12 +44,12 @@ test.describe("builder tiles", () => {
     await expect(tile(page, "services")).toHaveAttribute("aria-selected", "true");
     await expect(panel(page, "services")).toBeVisible();
     await page.keyboard.press("End");
-    await expect(tile(page, "notifications")).toBeFocused();
-    await expect(panel(page, "notifications")).toBeVisible();
+    await expect(tile(page, "resources")).toBeFocused();
+    await expect(panel(page, "resources")).toBeVisible();
     await page.keyboard.press("ArrowRight");
     await expect(tile(page, "project")).toBeFocused();
     await page.keyboard.press("ArrowLeft");
-    await expect(tile(page, "notifications")).toBeFocused();
+    await expect(tile(page, "resources")).toBeFocused();
     await page.keyboard.press("Home");
     await expect(tile(page, "project")).toBeFocused();
     await expect(panel(page, "project")).toBeVisible();
@@ -63,6 +63,7 @@ test.describe("builder tiles", () => {
     await expect(tile(page, "databases")).toHaveAccessibleName("Databases None yet");
     await expect(tile(page, "backups")).toHaveAccessibleName("Backups Off");
     await expect(tile(page, "notifications")).toHaveAccessibleName("Notifications None yet");
+    await expect(tile(page, "resources")).toHaveAccessibleName("Resources Any resource");
     await expect(tile(page, "project").locator("[data-mark]")).toHaveAttribute(
       "data-mark",
       "filled",
@@ -77,7 +78,7 @@ test.describe("builder tiles", () => {
     await expect(tile(page, "databases")).toHaveAccessibleName("Databases 6 databases");
     await expect(tile(page, "backups")).toHaveAccessibleName("Backups On, 5 databases");
     await expect(tile(page, "notifications")).toHaveAccessibleName("Notifications 3 channels");
-    for (const part of PARTS) {
+    for (const part of PARTS.filter((p) => p !== "resources")) {
       await expect(tile(page, part).locator("[data-mark]")).toHaveAttribute("data-mark", "filled");
     }
   });
