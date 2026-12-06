@@ -744,6 +744,14 @@ function presence(items: readonly (BodyItem | ObjectItem)[], path: string[]): Pr
   return found.value.kind === "object" ? presence(found.value.body, rest) : { set: false };
 }
 
+/** True when the config holds an extra resource or an extra attribute. They need the schema. */
+export function hasExtras(config: Config): boolean {
+  return (
+    config.resources.length > 0 ||
+    presetObjects(config).some((o) => Object.keys(presetObjectExtra(config, o) ?? {}).length > 0)
+  );
+}
+
 /** Writes the address of each preset block that a reference can point to. */
 function presetAddresses(s: PresetScan, out: Map<string, string>) {
   const put = (key: string, b: Block | undefined) => {
@@ -775,11 +783,9 @@ export function resourcesFile(
 ): BodyItem[] {
   const problems = options.problems ?? [];
   if (options.targets !== undefined) presetAddresses(scan(presetItems), options.targets);
-  const hasExtras =
-    config.resources.length > 0 ||
-    presetObjects(config).some((o) => Object.keys(presetObjectExtra(config, o) ?? {}).length > 0);
+  const extras = hasExtras(config);
   if (options.schema === undefined) {
-    if (hasExtras) {
+    if (extras) {
       problems.push({
         owner: { kind: "config" },
         path: [],
@@ -790,7 +796,7 @@ export function resourcesFile(
     }
     return [];
   }
-  if (!hasExtras) return [];
+  if (!extras) return [];
   const renderer = new Renderer(
     config,
     ctx,

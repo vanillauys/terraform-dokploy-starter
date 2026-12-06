@@ -5,7 +5,7 @@ import { ElementTile } from "@/components/element-tile";
 import { Button } from "@/components/ui/button";
 import { DOMAIN, type DomainId } from "@/lib/domains";
 
-const NEXT: DomainId[] = ["services", "databases", "notifications"];
+const NEXT: DomainId[] = ["services", "databases", "notifications", "resources"];
 
 /** The first state of a config with only a project: it invites the next part or a preset. */
 export const Welcome = memo(function Welcome({

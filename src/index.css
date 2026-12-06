@@ -234,6 +234,22 @@
 @utility tile-notify {
   --tile-h: 330;
 }
+@utility tile-resources {
+  --tile-h: 15;
+}
+/* The categories of the resource picker. */
+@utility tile-settings {
+  --tile-h: 170;
+}
+@utility tile-infra {
+  --tile-h: 265;
+}
+@utility tile-org {
+  --tile-h: 120;
+}
+@utility tile-integrations {
+  --tile-h: 300;
+}
 
 /* Code view: shiki writes --shiki-light and --shiki-dark on each token. */
 @utility code-view {

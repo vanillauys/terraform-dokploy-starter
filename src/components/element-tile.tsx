@@ -1,5 +1,6 @@
 import {
   Bell,
+  Blocks,
   Boxes,
   Database,
   FolderKanban,
@@ -18,6 +19,7 @@ export type TileKind =
   | "services"
   | "databases"
   | "notifications"
+  | "resources"
   | "github"
   | "gitlab"
   | "docker"
@@ -44,6 +46,7 @@ export const TILES: Record<TileKind, Tile> = {
   services: { name: "Services", glyph: Boxes, className: "tile-services" },
   databases: { name: "Databases", glyph: Database, className: "tile-databases" },
   notifications: { name: "Notifications", glyph: Bell, className: "tile-notify" },
+  resources: { name: "Resources", glyph: Blocks, className: "tile-resources" },
   github: { name: "GitHub", tech: "github" },
   gitlab: { name: "GitLab", tech: "gitlab" },
   docker: { name: "Docker image", tech: "docker" },
@@ -60,7 +63,7 @@ export const TILES: Record<TileKind, Tile> = {
   email: { name: "Email", glyph: Mail, className: "tile-notify" },
 };
 
-const SIZES = {
+export const TILE_SIZES = {
   sm: { box: "size-6 rounded-sm", icon: "size-4" },
   md: { box: "size-8 rounded-md", icon: "size-5" },
   lg: { box: "size-11 rounded-lg", icon: "size-7" },
@@ -73,7 +76,7 @@ export function ElementTile({
   className,
 }: {
   kind: TileKind;
-  size?: keyof typeof SIZES;
+  size?: keyof typeof TILE_SIZES;
   className?: string;
 }) {
   const tile = TILES[kind];
@@ -86,14 +89,14 @@ export function ElementTile({
       className={cn(
         "inline-flex shrink-0 items-center justify-center select-none",
         Glyph ? cn("tile", tile.className) : "border bg-card",
-        SIZES[size].box,
+        TILE_SIZES[size].box,
         className,
       )}
     >
       {Glyph ? (
-        <Glyph aria-hidden="true" className={SIZES[size].icon} strokeWidth={1.75} />
+        <Glyph aria-hidden="true" className={TILE_SIZES[size].icon} strokeWidth={1.75} />
       ) : (
-        tile.tech && <TechIcon name={tile.tech} className={SIZES[size].icon} />
+        tile.tech && <TechIcon name={tile.tech} className={TILE_SIZES[size].icon} />
       )}
     </span>
   );

@@ -3,6 +3,7 @@ import { memo } from "react";
 import { ElementTile } from "@/components/element-tile";
 import { type Config, GitHubSettings, GitLabSettings, Project } from "@/lib/config";
 
+import { ExtraSettings } from "./extra-settings";
 import { SwitchField, TextField } from "./fields";
 import { FormSection } from "./form-section";
 import type { Update } from "./list";
@@ -84,6 +85,32 @@ export const ProjectSection = memo(function ProjectSection({
             }
           />
         </div>
+        <ExtraSettings
+          id="project-extra"
+          owner="preset:project"
+          type="dokploy_project"
+          preset="project"
+          value={project.extra}
+          update={(change) =>
+            update((c) => ({ ...c, project: { ...c.project, extra: change(c.project.extra) } }))
+          }
+        />
+        {project.dev && (
+          <ExtraSettings
+            id="project-dev-extra"
+            owner="preset:environment"
+            type="dokploy_environment"
+            preset="environment"
+            value={project.devExtra}
+            update={(change) =>
+              update((c) => ({
+                ...c,
+                project: { ...c.project, devExtra: change(c.project.devExtra) },
+              }))
+            }
+            label="More dev environment settings"
+          />
+        )}
       </div>
 
       {(github || gitlab) && (

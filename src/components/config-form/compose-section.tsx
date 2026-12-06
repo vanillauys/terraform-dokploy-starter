@@ -1,7 +1,9 @@
 import { memo, useCallback } from "react";
 
 import { Compose, ComposeDomain, GitHubSource, GitLabSource, RawSource } from "@/lib/config";
+import { type ListOp, reindexPreset } from "@/lib/resources/reindex";
 
+import { ExtraSettings } from "./extra-settings";
 import { ChoiceField, TextAreaField, TextField } from "./fields";
 import { ItemCard, type ItemActions } from "./form-section";
 import { type Update, useListActions } from "./list";
@@ -37,7 +39,11 @@ export const NEW_COMPOSES: { type: Source["type"]; label: string }[] = [
 
 /** The list actions of the compose services, and `add` for a new one of a source type. */
 export function useComposes(items: Compose[], update: Update, addButtonId: string) {
-  const set = useCallback((composes: Compose[]) => update((c) => ({ ...c, composes })), [update]);
+  const set = useCallback(
+    (composes: Compose[], op: ListOp) =>
+      update((c) => reindexPreset({ ...c, composes }, "compose", op)),
+    [update],
+  );
   const setItem = useCallback(
     (i: number, item: Compose) =>
       update((c) => ({ ...c, composes: c.composes.map((old, j) => (j === i ? item : old)) })),
@@ -197,6 +203,7 @@ const ComposeItem = memo(function ComposeItem({
           port: 80,
         })}
         onChange={(domain) => onChange(index, { ...c, domain })}
+        extra={{ owner: `preset:composeDomain:${index}`, preset: "composeDomain" }}
         serviceName={
           c.domain
             ? {
@@ -206,6 +213,14 @@ const ComposeItem = memo(function ComposeItem({
               }
             : undefined
         }
+      />
+      <ExtraSettings
+        id={`${id}-extra`}
+        owner={`preset:compose:${index}`}
+        type="dokploy_compose"
+        preset="compose"
+        value={c.extra}
+        update={(change) => onChange(index, { ...c, extra: change(c.extra) })}
       />
     </ItemCard>
   );

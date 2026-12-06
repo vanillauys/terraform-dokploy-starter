@@ -3,6 +3,7 @@ import { memo } from "react";
 import { ElementTile } from "@/components/element-tile";
 import { Backups } from "@/lib/config";
 
+import { ExtraSettings } from "./extra-settings";
 import { NumberField, SwitchField, TextField } from "./fields";
 import { FormSection } from "./form-section";
 import type { Update } from "./list";
@@ -116,6 +117,34 @@ export const BackupsSection = memo(function BackupsSection({
               onChange={(keepLatestCount) => set({ keepLatestCount })}
               schema={KEEP}
               help={["dokploy_backup", "keep_latest_count"]}
+            />
+            <ExtraSettings
+              id="backups-destination-extra"
+              owner="preset:destination"
+              type="dokploy_destination"
+              preset="destination"
+              value={b.destinationExtra}
+              update={(change) =>
+                update((c) => ({
+                  ...c,
+                  backups: { ...c.backups, destinationExtra: change(c.backups.destinationExtra) },
+                }))
+              }
+              label="More destination settings"
+            />
+            <ExtraSettings
+              id="backups-backup-extra"
+              owner="preset:backup"
+              type="dokploy_backup"
+              preset="backup"
+              value={b.backupExtra}
+              update={(change) =>
+                update((c) => ({
+                  ...c,
+                  backups: { ...c.backups, backupExtra: change(c.backups.backupExtra) },
+                }))
+              }
+              label="More backup settings"
             />
           </div>
         )}

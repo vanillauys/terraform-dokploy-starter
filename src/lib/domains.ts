@@ -2,7 +2,14 @@ import type { TileKind } from "@/components/element-tile";
 import type { Config } from "@/lib/config";
 
 /** The parts of the build. Each part has one panel, one tile, and one Terraform file. */
-export const DOMAIN_IDS = ["project", "services", "databases", "backups", "notifications"] as const;
+export const DOMAIN_IDS = [
+  "project",
+  "services",
+  "databases",
+  "backups",
+  "notifications",
+  "resources",
+] as const;
 export type DomainId = (typeof DOMAIN_IDS)[number];
 
 export interface Domain {
@@ -50,6 +57,13 @@ export const DOMAIN: Record<DomainId, Domain> = {
     file: "notifications.tf",
     tile: "notifications",
   },
+  resources: {
+    id: "resources",
+    label: "Resources",
+    method: "resources",
+    file: "resources.tf",
+    tile: "resources",
+  },
 };
 
 export const DOMAINS: readonly Domain[] = DOMAIN_IDS.map((id) => DOMAIN[id]);
@@ -73,6 +87,8 @@ export function domainStatus(config: Config): Record<DomainId, DomainStatus> {
   const dbs = config.databases.length;
   const targets = config.databases.filter((d) => d.backup && d.engine !== "redis").length;
   const notes = config.notifications.length;
+  const lookups = config.resources.filter((r) => r.mode === "data").length;
+  const extras = config.resources.length - lookups;
   const services = [
     apps > 0 ? plural(apps, "app", "apps") : "",
     composes > 0 ? plural(composes, "compose", "composes") : "",
@@ -107,6 +123,19 @@ export function domainStatus(config: Config): Record<DomainId, DomainStatus> {
       filled: notes > 0,
       arg: notes > 0 ? String(notes) : "",
     },
+    resources: {
+      text:
+        config.resources.length === 0
+          ? "Any resource"
+          : [
+              extras > 0 ? plural(extras, "resource", "resources") : "",
+              lookups > 0 ? plural(lookups, "data source", "data sources") : "",
+            ]
+              .filter(Boolean)
+              .join(", "),
+      filled: config.resources.length > 0,
+      arg: config.resources.length > 0 ? String(config.resources.length) : "",
+    },
   };
 }
 
@@ -124,6 +153,7 @@ export function domainOfField(id: string): DomainId | undefined {
     case "databases":
     case "backups":
     case "notifications":
+    case "resources":
       return head;
     default:
       return undefined;

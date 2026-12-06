@@ -9,7 +9,9 @@ import {
   type NotificationEvents,
   SlackNotification,
 } from "@/lib/config";
+import { type ListOp, reindexPreset } from "@/lib/resources/reindex";
 
+import { ExtraSettings } from "./extra-settings";
 import { ListField, NumberField, SwitchField, TextField } from "./fields";
 import {
   EmptyState,
@@ -57,7 +59,8 @@ export const NotificationsSection = memo(function NotificationsSection({
   update: Update;
 }) {
   const set = useCallback(
-    (notifications: Notification[]) => update((c) => ({ ...c, notifications })),
+    (notifications: Notification[], op: ListOp) =>
+      update((c) => reindexPreset({ ...c, notifications }, "notification", op)),
     [update],
   );
   const setItem = useCallback(
@@ -253,6 +256,14 @@ const NotificationItem = memo(function NotificationItem({
           ))}
         </div>
       </fieldset>
+      <ExtraSettings
+        id={`${id}-extra`}
+        owner={`preset:notification:${index}`}
+        type={resource}
+        preset="notification"
+        value={n.extra}
+        update={(change) => onChange(index, { ...n, extra: change(n.extra) })}
+      />
     </ItemCard>
   );
 });

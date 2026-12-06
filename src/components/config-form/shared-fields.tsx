@@ -9,7 +9,9 @@ import {
   GitHubSource,
   GitLabSource,
 } from "@/lib/config";
+import type { Attributes } from "@/lib/resources/model";
 
+import { ExtraSettings } from "./extra-settings";
 import { ChoiceField, NumberField, SwitchField, TextField } from "./fields";
 import { focusLater } from "./form-section";
 import { FORMAT } from "./messages";
@@ -141,6 +143,7 @@ interface DomainValue {
   host: string;
   port: number;
   https: boolean;
+  extra?: Attributes | undefined;
 }
 
 export function DomainFields<D extends DomainValue>({
@@ -149,11 +152,14 @@ export function DomainFields<D extends DomainValue>({
   fallback,
   onChange,
   serviceName,
+  extra,
 }: {
   id: string;
   domain: D | null;
   fallback: D;
   onChange: (domain: D | null) => void;
+  /** The owner of the problems of the domain block, for its "More settings". */
+  extra: { owner: string; preset: "applicationDomain" | "composeDomain" };
   /** Only for a compose service: the name of the service in the compose file. */
   serviceName?: { value: string; onChange: (value: string) => void } | undefined;
 }) {
@@ -207,6 +213,15 @@ export function DomainFields<D extends DomainValue>({
               help={["dokploy_domain", "https"]}
             />
           </div>
+          <ExtraSettings
+            id={`${id}-domain-extra`}
+            owner={extra.owner}
+            type="dokploy_domain"
+            preset={extra.preset}
+            value={domain.extra}
+            update={(change) => onChange({ ...domain, extra: change(domain.extra) })}
+            label="More domain settings"
+          />
         </>
       )}
     </>
