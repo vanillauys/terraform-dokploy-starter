@@ -20,7 +20,7 @@
     "browser": true,
     "es2024": true
   },
-  "ignorePatterns": ["dist", "src/routeTree.gen.ts", "src/components/ui"],
+  "ignorePatterns": ["dist", "src/routeTree.gen.ts", "src/components/ui", "video"],
   "rules": {
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",

@@ -1,0 +1,44 @@
+{
+  "name": "dokploy-starter-video",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "voice": "bun pipeline/voice.ts",
+    "voice:silent": "bun pipeline/voice.ts --silent",
+    "voice:samples": "bun pipeline/voice.ts --samples eve,ara,rex,leo",
+    "record": "bun pipeline/record.ts",
+    "studio": "remotion studio src/index.ts",
+    "render": "bun pipeline/render.ts main",
+    "render:vertical": "bun pipeline/render.ts vertical",
+    "render:teaser": "bun pipeline/render.ts teaser",
+    "render:gif": "bun pipeline/render.ts teaser-gif",
+    "all": "bun run voice && bun run record && bun run render && bun run render:vertical && bun run render:teaser",
+    "all:silent": "bun run voice:silent && bun run record && bun run render && bun run render:vertical && bun run render:teaser",
+    "check": "tsc --noEmit",
+    "test": "bun test pipeline"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@remotion/captions": "^4.0.548",
+    "@remotion/cli": "^4.0.548",
+    "@remotion/fonts": "^4.0.548",
+    "@remotion/media": "^4.0.548",
+    "@remotion/transitions": "^4.0.548",
+    "devicon": "^2.18.0",
+    "fflate": "^0.8.3",
+    "mediabunny": "1.66.0",
+    "playwright-core": "^1.65.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.548",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "@types/react": "^19.3.3",
+    "typescript": "^7.0.2"
+  }
+}
