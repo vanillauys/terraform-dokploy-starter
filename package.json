@@ -9,6 +9,7 @@
     "llms:full": "bun scripts/write-llms-full.ts dist",
     "preview": "vite preview",
     "presets:check": "bun scripts/write-presets.ts .presets && for d in .presets/*/; do (cd \"$d\" && terraform init -backend=false -input=false -no-color > /dev/null && terraform validate -no-color && terraform fmt -check -diff -no-color) || exit 1; done",
+    "resources:check": "bun scripts/check-resources.ts .resources",
     "schema:fetch": "bun scripts/fetch-schema.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
