@@ -65,7 +65,7 @@
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx}": [
-      "oxlint --fix --deny-warnings",
+      "oxlint --fix --deny-warnings --no-error-on-unmatched-pattern",
       "oxfmt --no-error-on-unmatched-pattern"
     ],
     "*.{json,jsonc,css,md,html,yml,yaml}": "oxfmt --no-error-on-unmatched-pattern"
