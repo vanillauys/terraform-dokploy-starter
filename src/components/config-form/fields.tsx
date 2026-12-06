@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useReportFieldError } from "@/hooks/use-field-errors";
 import { type AttributeRef, useAttributeHelp } from "@/hooks/use-provider-schema";
 import { type Check, checkList, checkNumber, checkText } from "@/lib/validation";
 
@@ -166,6 +167,7 @@ function DraftInput<T>({
   check,
 }: TextFieldProps<T> & { format: (value: T) => string; check: (text: string) => Check<T> }) {
   const draft = useDraft(value, format, check);
+  useReportFieldError(id, draft.error !== undefined);
   return (
     <FieldShell id={id} label={label} help={help} description={description} error={draft.error}>
       {(describedBy) => (
@@ -246,6 +248,7 @@ export function TextAreaField({
     (v) => v,
     (text) => checkText(schema, text, "Check the text."),
   );
+  useReportFieldError(id, draft.error !== undefined);
   return (
     <FieldShell id={id} label={label} help={help} description={description} error={draft.error}>
       {(describedBy) => (

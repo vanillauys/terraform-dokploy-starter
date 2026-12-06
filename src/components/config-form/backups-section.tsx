@@ -38,7 +38,7 @@ export const BackupsSection = memo(function BackupsSection({
   }
 
   return (
-    <FormSection id="backups" index={5} title="Backups" summary={summary}>
+    <FormSection id="backups" index={4} title="Backups" summary={summary}>
       <div className="flex flex-col gap-4 rounded-lg border bg-card p-4 shadow-xs">
         <div className="flex items-start gap-3">
           <ElementTile kind="backup" />

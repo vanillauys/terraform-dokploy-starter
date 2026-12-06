@@ -2,6 +2,7 @@ import { memo, useMemo } from "react";
 import type { HighlighterCore } from "shiki/core";
 
 import { highlightLines, langOf } from "@/lib/highlight";
+import { cn } from "@/lib/utils";
 
 /**
  * Shows a file with line numbers. The plain view and the highlighted view use the same markup
@@ -12,14 +13,20 @@ export const CodeView = memo(function CodeView({
   content,
   changed,
   highlighter,
+  size = "sm",
 }: {
   path: string;
   content: string;
   changed: ReadonlySet<number>;
   highlighter: HighlighterCore | undefined;
+  /** `md` is for the full-width Code mode. */
+  size?: "sm" | "md";
 }) {
   const code = content.endsWith("\n") ? content.slice(0, -1) : content;
-  const className = "code-view min-w-max py-4 font-mono text-xs leading-5 text-code-foreground";
+  const className = cn(
+    "code-view min-w-max py-4 font-mono text-code-foreground",
+    size === "md" ? "text-sm leading-6" : "text-xs leading-5",
+  );
   const lang = langOf(path);
   const html = useMemo(
     () => (highlighter ? highlightLines(highlighter, code, lang, changed) : undefined),

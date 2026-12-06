@@ -11,7 +11,14 @@ import {
 } from "@/lib/config";
 
 import { ListField, NumberField, SwitchField, TextField } from "./fields";
-import { EmptyState, FormSection, ItemCard, type ItemActions, MAX_ITEMS } from "./form-section";
+import {
+  EmptyState,
+  FormSection,
+  ItemCard,
+  type ItemActions,
+  MAX_ITEMS,
+  withArticle,
+} from "./form-section";
 import { type Update, useListActions } from "./list";
 import { FORMAT } from "./messages";
 
@@ -79,7 +86,7 @@ export const NotificationsSection = memo(function NotificationsSection({
       disabled={list.full}
       onClick={() => list.add(create(type))}
       data-testid={`notifications-add-${type}`}
-      aria-label={`Add a ${TILES[type].name} notification`}
+      aria-label={`Add ${withArticle(TILES[type].name)} notification`}
     >
       <ElementTile kind={type} size="sm" />
       {TILES[type].name}
@@ -89,7 +96,7 @@ export const NotificationsSection = memo(function NotificationsSection({
   return (
     <FormSection
       id="notifications"
-      index={6}
+      index={5}
       title="Notifications"
       summary={
         items.length === 0

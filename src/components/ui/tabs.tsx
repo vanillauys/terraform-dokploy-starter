@@ -34,6 +34,9 @@ const tabsListVariants = cva(
       variant: {
         default: "bg-muted",
         line: "gap-1 bg-transparent",
+        /** Large tiles in a row. Pair with `TabsTile`. */
+        tiles:
+          "-mx-1 scrollbar-none flex w-auto snap-x snap-mandatory scroll-px-1 items-stretch justify-start gap-3 overflow-x-auto rounded-none bg-transparent p-1 text-foreground group-data-horizontal/tabs:h-auto @3xl:grid @3xl:grid-cols-5 @3xl:overflow-visible",
       },
     },
     defaultVariants: {
@@ -83,14 +86,35 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
   );
 }
 
-function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
+/**
+ * A large tab for the `tiles` list: a card that holds an icon, a name, and a status. The active
+ * tile has the primary border. On a narrow list the tiles snap in a horizontal scroll strip.
+ */
+function TabsTile({ className, ...props }: TabsPrimitive.Tab.Props) {
   return (
-    <TabsPrimitive.Panel
-      data-slot="tabs-content"
-      className={cn("flex-1 text-sm outline-none", className)}
+    <TabsPrimitive.Tab
+      data-slot="tabs-tile"
+      className={cn(
+        "group/tile relative flex w-44 min-w-0 shrink-0 snap-start flex-col items-stretch gap-3 rounded-xl border bg-card/60 p-3.5 text-left text-foreground shadow-xs transition-[border-color,background-color,box-shadow,translate] duration-200 ease-out outline-none hover:-translate-y-0.5 hover:border-ring/60 hover:bg-card hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-0 disabled:pointer-events-none disabled:opacity-50 @3xl:w-auto",
+        "after:pointer-events-none after:absolute after:inset-x-4 after:-bottom-px after:h-0.5 after:rounded-full after:bg-primary after:opacity-0 after:transition-opacity data-active:border-primary data-active:bg-card data-active:shadow-md data-active:after:opacity-100 data-active:hover:translate-y-0",
+        className,
+      )}
       {...props}
     />
   );
 }
 
-export { Tabs, TabsList, TabsTrigger, TabsContent, tabsListVariants };
+function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
+  return (
+    <TabsPrimitive.Panel
+      data-slot="tabs-content"
+      className={cn(
+        "flex-1 rounded-lg text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export { Tabs, TabsList, TabsTrigger, TabsTile, TabsContent, tabsListVariants };

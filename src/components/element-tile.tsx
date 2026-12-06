@@ -1,4 +1,6 @@
 import {
+  Bell,
+  Boxes,
   Database,
   FolderKanban,
   HardDriveUpload,
@@ -13,6 +15,9 @@ import { cn } from "@/lib/utils";
 
 export type TileKind =
   | "project"
+  | "services"
+  | "databases"
+  | "notifications"
   | "github"
   | "gitlab"
   | "docker"
@@ -36,6 +41,9 @@ type Tile = { name: string } & (
 /** A technology has its Devicon logo. A block kind without a brand has a lucide glyph on a tinted tile. */
 export const TILES: Record<TileKind, Tile> = {
   project: { name: "Project", glyph: FolderKanban, className: "tile-project" },
+  services: { name: "Services", glyph: Boxes, className: "tile-services" },
+  databases: { name: "Databases", glyph: Database, className: "tile-databases" },
+  notifications: { name: "Notifications", glyph: Bell, className: "tile-notify" },
   github: { name: "GitHub", tech: "github" },
   gitlab: { name: "GitLab", tech: "gitlab" },
   docker: { name: "Docker image", tech: "docker" },

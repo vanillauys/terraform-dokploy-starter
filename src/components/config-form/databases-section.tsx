@@ -6,7 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Database, type DatabaseEngine, DatabaseEngine as Engine } from "@/lib/config";
 
 import { ChoiceField, SwitchField, TextField } from "./fields";
-import { EmptyState, FormSection, ItemCard, type ItemActions, MAX_ITEMS } from "./form-section";
+import {
+  EmptyState,
+  FormSection,
+  ItemCard,
+  type ItemActions,
+  MAX_ITEMS,
+  withArticle,
+} from "./form-section";
 import { type Update, useListActions } from "./list";
 import { FORMAT } from "./messages";
 import { EnvironmentField } from "./shared-fields";
@@ -58,7 +65,7 @@ export const DatabasesSection = memo(function DatabasesSection({
       disabled={list.full}
       onClick={() => list.add({ ...Database.parse({}), engine, name: engine })}
       data-testid={`databases-add-${engine}`}
-      aria-label={`Add a ${TILES[engine].name} database`}
+      aria-label={`Add ${withArticle(TILES[engine].name)} database`}
     >
       <ElementTile kind={engine} size="sm" />
       {TILES[engine].name}
@@ -68,7 +75,7 @@ export const DatabasesSection = memo(function DatabasesSection({
   return (
     <FormSection
       id="databases"
-      index={4}
+      index={3}
       title="Databases"
       summary={
         items.length === 0
@@ -228,7 +235,9 @@ const DatabaseItem = memo(function DatabaseItem({
             label="Back up to S3"
             checked={d.backup}
             onChange={(backup) => onChange(index, { ...d, backup })}
-            description={backupsEnabled ? undefined : "Turn on S3 backups below to use it."}
+            description={
+              backupsEnabled ? undefined : "Turn on S3 backups in the Backups part to use it."
+            }
           />
         </div>
       )}

@@ -10,143 +10,146 @@ export type LinkState = "idle" | "copied" | "failed";
 const STEPS = ["terraform init", "terraform plan", "terraform apply"];
 const DELAYS = ["motion-delay-150", "motion-delay-200", "motion-delay-300"];
 
-/** The end of the task: get the files, or share the config. */
-export const ExportBar = memo(function ExportBar({
-  fileCount,
-  saved,
+/**
+ * The end of the task: the primary action (Download .zip) and the share link. `menubar` is the
+ * desktop side column. `bar` is the bottom bar of a touch screen, with 44 px targets.
+ */
+export const ExportActions = memo(function ExportActions({
+  variant,
   linkState,
   canShare,
   onDownload,
   onCopyLink,
   onShare,
-  onDismiss,
 }: {
-  fileCount: number;
-  saved: string | undefined;
+  variant: "menubar" | "bar";
   linkState: LinkState;
   canShare: boolean;
   onDownload: () => void;
   onCopyLink: () => void;
   onShare: () => void;
+}) {
+  const bar = variant === "bar";
+  return (
+    <>
+      <Button
+        size={bar ? "icon-touch" : "icon"}
+        variant="outline"
+        shape="pill"
+        onClick={onCopyLink}
+        aria-keyshortcuts="l"
+        aria-label={linkState === "copied" ? "Link copied" : "Copy link"}
+        title="Copy the link to this config (L)"
+        data-testid="copy-link"
+      >
+        {linkState === "copied" ? (
+          <Check aria-hidden="true" className="motion-preset-pop text-success" />
+        ) : linkState === "failed" ? (
+          <TriangleAlert aria-hidden="true" />
+        ) : (
+          <Link aria-hidden="true" />
+        )}
+      </Button>
+      {bar && canShare && (
+        <Button
+          size="icon-touch"
+          variant="outline"
+          shape="pill"
+          onClick={onShare}
+          aria-label="Share the link"
+          data-testid="share-link"
+        >
+          <Share2 aria-hidden="true" />
+        </Button>
+      )}
+      <Button
+        size={bar ? "touch" : "lg"}
+        onClick={onDownload}
+        aria-keyshortcuts="s"
+        shape="pill"
+        className={cn(bar && "flex-1")}
+        data-testid="download-zip"
+      >
+        <Download aria-hidden="true" data-icon="inline-start" />
+        Download .zip
+        {!bar && <Kbd aria-hidden="true">S</Kbd>}
+      </Button>
+    </>
+  );
+});
+
+/** The note when the browser blocks the clipboard. */
+export function LinkFailedNote() {
+  return (
+    <p role="alert" className="text-sm text-muted-foreground" data-testid="copy-link-failed">
+      The clipboard is blocked. Copy the link from the address bar.
+    </p>
+  );
+}
+
+/** The confirmation after a download, with the next steps (goal gradient: the last mile). */
+export const SavedPanel = memo(function SavedPanel({
+  saved,
+  onDismiss,
+}: {
+  saved: string;
   onDismiss: () => void;
 }) {
   return (
-    <div className="flex flex-col gap-3" data-testid="export-bar">
-      {saved && (
-        <section
-          aria-labelledby="saved-title"
-          className="motion-preset-slide-up-sm rounded-xl border bg-card p-4 shadow-sm motion-duration-300"
-          data-testid="saved-panel"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="flex size-8 shrink-0 motion-preset-pop items-center justify-center rounded-full bg-success text-primary-foreground motion-delay-100">
-                <Check aria-hidden="true" className="size-4" />
-              </span>
-              <div className="flex min-w-0 flex-col">
-                <h2 id="saved-title" className="font-heading font-semibold font-semi-expanded">
-                  Your files are ready
-                </h2>
-                <p className="truncate text-sm text-muted-foreground" data-testid="saved-name">
-                  {saved}
-                </p>
-              </div>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={onDismiss}
-              aria-label="Close the next steps"
-              data-testid="saved-close"
-            >
-              <X aria-hidden="true" />
-            </Button>
+    <section
+      aria-labelledby="saved-title"
+      className="motion-preset-slide-down-sm rounded-xl border bg-card p-4 shadow-md motion-duration-300"
+      data-testid="saved-panel"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex size-8 shrink-0 motion-preset-pop items-center justify-center rounded-full bg-success text-primary-foreground motion-delay-100">
+            <Check aria-hidden="true" className="size-4" />
+          </span>
+          <div className="flex min-w-0 flex-col">
+            <h2 id="saved-title" className="font-heading font-semibold font-semi-expanded">
+              Your files are ready
+            </h2>
+            <p className="truncate text-sm text-muted-foreground" data-testid="saved-name">
+              {saved}
+            </p>
           </div>
-          <ol className="mt-4 flex flex-col gap-2 text-sm">
-            <li className="flex gap-3">
-              <span className="w-4 shrink-0 font-mono text-muted-foreground tabular-nums">1</span>
-              <span>
-                Unzip the files. Copy <code className="font-mono">terraform.tfvars.example</code> to{" "}
-                <code className="font-mono">terraform.tfvars</code> and fill in the values.
-              </span>
-            </li>
-            {STEPS.map((command, i) => (
-              <li
-                key={command}
-                className={cn(
-                  "flex motion-preset-slide-right-sm items-center gap-3 motion-duration-300",
-                  DELAYS[i],
-                )}
-              >
-                <span className="w-4 shrink-0 font-mono text-muted-foreground tabular-nums">
-                  {i + 2}
-                </span>
-                <code className="rounded-md bg-code px-2 py-1 font-mono text-xs text-code-foreground">
-                  {command}
-                </code>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-      <div className="flex items-center gap-2">
+        </div>
         <Button
-          size="lg"
-          onClick={onDownload}
-          aria-keyshortcuts="s"
-          className="flex-1 sm:flex-none"
-          data-testid="download-zip"
+          variant="ghost"
+          size="icon-sm"
+          onClick={onDismiss}
+          aria-label="Close the next steps"
+          data-testid="saved-close"
         >
-          <Download aria-hidden="true" data-icon="inline-start" />
-          Download .zip
-          <Kbd aria-hidden="true" className="max-sm:hidden">
-            S
-          </Kbd>
+          <X aria-hidden="true" />
         </Button>
-        <Button
-          size="lg"
-          variant="outline"
-          onClick={onCopyLink}
-          aria-keyshortcuts="l"
-          data-testid="copy-link"
-        >
-          {linkState === "copied" ? (
-            <Check
-              aria-hidden="true"
-              data-icon="inline-start"
-              className="motion-preset-pop text-success"
-            />
-          ) : linkState === "failed" ? (
-            <TriangleAlert aria-hidden="true" data-icon="inline-start" />
-          ) : (
-            <Link aria-hidden="true" data-icon="inline-start" />
-          )}
-          <span>{linkState === "copied" ? "Link copied" : "Copy link"}</span>
-          <Kbd aria-hidden="true" className="max-sm:hidden">
-            L
-          </Kbd>
-        </Button>
-        {canShare && (
-          <Button
-            size="icon-lg"
-            variant="outline"
-            onClick={onShare}
-            aria-label="Share the link"
-            className="lg:hidden"
-            data-testid="share-link"
-          >
-            <Share2 aria-hidden="true" />
-          </Button>
-        )}
-        <span className="ml-auto text-sm text-muted-foreground tabular-nums max-sm:hidden">
-          {fileCount} files
-        </span>
       </div>
-      {linkState === "failed" && (
-        <p role="alert" className="text-sm text-muted-foreground" data-testid="copy-link-failed">
-          The clipboard is blocked. Copy the link from the address bar.
-        </p>
-      )}
-    </div>
+      <ol className="mt-4 flex flex-col gap-2 text-sm">
+        <li className="flex gap-3">
+          <span className="w-4 shrink-0 font-mono text-muted-foreground tabular-nums">1</span>
+          <span>
+            Unzip the files. Copy <code className="font-mono">terraform.tfvars.example</code> to{" "}
+            <code className="font-mono">terraform.tfvars</code> and fill in the values.
+          </span>
+        </li>
+        {STEPS.map((command, i) => (
+          <li
+            key={command}
+            className={cn(
+              "flex motion-preset-slide-right-sm items-center gap-3 motion-duration-300",
+              DELAYS[i],
+            )}
+          >
+            <span className="w-4 shrink-0 font-mono text-muted-foreground tabular-nums">
+              {i + 2}
+            </span>
+            <code className="rounded-md bg-code px-2 py-1 font-mono text-xs text-code-foreground">
+              {command}
+            </code>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 });

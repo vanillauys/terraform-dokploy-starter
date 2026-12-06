@@ -2,12 +2,12 @@ import { ArrowUpRight, FileLock2, KeyRound, MonitorSmartphone, Terminal } from "
 
 const STEPS = [
   {
-    title: "Pick a preset",
-    text: "Start from a preset or from an empty project. Then add applications, compose stacks, databases, backups, and notifications in the form.",
+    title: "Build the parts",
+    text: "Start from a preset or from a project. Then open each part (services, databases, backups, notifications) and add what your server runs.",
   },
   {
     title: "Check the files",
-    text: "The preview shows each Terraform file and changes while you type. The address bar holds the full config, so you can share the link.",
+    text: "The live preview shows the file of the open part and marks each line that changes while you type. The address bar holds the full config, so you can share the link.",
   },
   {
     title: "Apply the files",
@@ -105,7 +105,7 @@ export function AboutSection() {
             <Heading
               id="about-steps"
               title="How it works"
-              summary="From a preset to a Dokploy server in three steps."
+              summary="From a project to a Dokploy server in three steps."
             />
             <ol className="grid gap-4 md:grid-cols-3">
               {STEPS.map((step, i) => (

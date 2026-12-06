@@ -1,57 +1,28 @@
-import type { ReactNode } from "react";
+import { memo } from "react";
 
 import type { Summary } from "@/lib/summary";
 
-function Stat({
-  value,
-  one,
-  many,
-  testId,
-}: {
-  value: number;
-  one: string;
-  many: string;
-  testId: string;
-}) {
-  return (
-    <div className="flex items-baseline gap-1.5" data-testid={testId}>
-      <dt className="sr-only">{many}</dt>
-      <dd className="flex items-baseline gap-1.5">
-        <span
-          key={value}
-          className="motion-preset-slide-up-sm font-heading text-xl font-semibold font-semi-expanded tabular-nums motion-duration-300"
-        >
-          {value}
-        </span>
-        <span className="text-sm text-muted-foreground">{value === 1 ? one : many}</span>
-      </dd>
-    </div>
-  );
-}
+const STATS = [
+  { key: "resources", label: "Resources" },
+  { key: "variables", label: "Variables" },
+  { key: "secrets", label: "Secrets" },
+] as const;
 
 /** What the files create. It updates with each edit (goal gradient). */
-export function SummaryStrip({ summary, actions }: { summary: Summary; actions?: ReactNode }) {
+export const SummaryStrip = memo(function SummaryStrip({ summary }: { summary: Summary }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b bg-card px-4 py-3">
-      <dl
-        className="flex flex-wrap items-baseline gap-x-5 gap-y-1"
-        aria-label="What the files create"
-      >
-        <Stat
-          value={summary.resources}
-          one="resource"
-          many="resources"
-          testId="summary-resources"
-        />
-        <Stat
-          value={summary.variables}
-          one="variable"
-          many="variables"
-          testId="summary-variables"
-        />
-        <Stat value={summary.secrets} one="secret" many="secrets" testId="summary-secrets" />
-      </dl>
-      {actions}
-    </div>
+    <dl className="grid grid-cols-3 divide-x border-t" aria-label="What the files create">
+      {STATS.map(({ key, label }) => (
+        <div key={key} className="flex flex-col gap-1 px-4 py-3" data-testid={`summary-${key}`}>
+          <dt className="text-xs text-muted-foreground">{label}</dt>
+          <dd
+            key={summary[key]}
+            className="motion-preset-slide-up-sm font-heading text-xl leading-none font-semibold font-semi-expanded tabular-nums motion-duration-300"
+          >
+            {summary[key]}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
-}
+});

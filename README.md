@@ -6,6 +6,7 @@ All generation runs in the browser. The site is static files behind nginx. It ha
 
 ## Features
 
+- A builder: one tile for each part of the server (project, services, databases, backups, notifications). A tile opens the panel of its part and shows its status.
 - Eight presets, from an empty project to a full stack.
 - A project with a production environment and an optional dev environment.
 - Applications from GitHub, GitLab, or a Docker image, with a domain and HTTPS.
@@ -13,10 +14,12 @@ All generation runs in the browser. The site is static files behind nginx. It ha
 - Databases: PostgreSQL, MySQL, MariaDB, MongoDB, Redis, and libSQL.
 - S3 backups for the databases.
 - Notifications to Discord, Slack, and email.
-- A live preview of each file, with a copy button.
+- A live preview of the file of the open part, with the changed lines marked and a copy button.
+- A file list and a full-width code view. Each part has its own file: `project.tf`, `services.tf`, `databases.tf`, `backups.tf`, `notifications.tf`.
 - A `.zip` download of all files.
 - A share link that holds the full config.
 - Keyboard shortcuts. Press `?` on the page to see them.
+- On a phone: a bottom bar with the download, the share link, and a sheet with the files.
 
 The form never asks for a secret. Each password, token, and API key becomes a `sensitive`, `ephemeral` Terraform variable. The files send it to a write-only argument, so Terraform does not keep it in the state. The files need Terraform 1.11 or later.
 

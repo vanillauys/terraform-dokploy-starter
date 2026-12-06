@@ -1,7 +1,5 @@
-import { Plus } from "lucide-react";
 import { memo, useCallback } from "react";
 
-import { Button } from "@/components/ui/button";
 import {
   Application,
   type BuildType,
@@ -12,7 +10,7 @@ import {
 } from "@/lib/config";
 
 import { ChoiceField, SelectField, TextField } from "./fields";
-import { EmptyState, FormSection, ItemCard, type ItemActions, MAX_ITEMS } from "./form-section";
+import { ItemCard, type ItemActions } from "./form-section";
 import { type Update, useListActions } from "./list";
 import { FORMAT } from "./messages";
 import {
@@ -53,21 +51,14 @@ function describe(source: Source): string {
   return `${source.owner}/${source.repository} @ ${source.branch}`;
 }
 
-const NEW_APPS: { type: Source["type"]; label: string }[] = [
+export const NEW_APPS: { type: Source["type"]; label: string }[] = [
   { type: "github", label: "From GitHub" },
   { type: "gitlab", label: "From GitLab" },
   { type: "docker", label: "From a Docker image" },
 ];
 
-export const ApplicationsSection = memo(function ApplicationsSection({
-  items,
-  devExists,
-  update,
-}: {
-  items: Application[];
-  devExists: boolean;
-  update: Update;
-}) {
+/** The list actions of the applications, and `add` for a new application of a source type. */
+export function useApplications(items: Application[], update: Update, addButtonId: string) {
   const set = useCallback(
     (applications: Application[]) => update((c) => ({ ...c, applications })),
     [update],
@@ -87,7 +78,7 @@ export const ApplicationsSection = memo(function ApplicationsSection({
     kind: "application",
     nameOf: (a) => a.name,
     rename: (a, name) => ({ ...a, name }),
-    addButtonId: "applications-add-github",
+    addButtonId,
   });
   const add = (type: Source["type"]) => {
     const base = Application.parse({});
@@ -97,57 +88,41 @@ export const ApplicationsSection = memo(function ApplicationsSection({
       source: withSourceType(base.source, type),
     });
   };
-  const addButtons = NEW_APPS.map((n) => (
-    <Button
-      key={n.type}
-      id={`applications-add-${n.type}`}
-      variant="outline"
-      size="sm"
-      disabled={list.full}
-      onClick={() => add(n.type)}
-      data-testid={`applications-add-${n.type}`}
-    >
-      <Plus aria-hidden="true" data-icon="inline-start" />
-      {n.label}
-    </Button>
-  ));
+  return { list, add, setItem };
+}
 
+export const ApplicationList = memo(function ApplicationList({
+  items,
+  devExists,
+  added,
+  full,
+  actions,
+  onChange,
+}: {
+  items: Application[];
+  devExists: boolean;
+  added: number | undefined;
+  full: boolean;
+  actions: ItemActions;
+  onChange: (index: number, app: Application) => void;
+}) {
   return (
-    <FormSection
-      id="applications"
-      index={2}
-      title="Applications"
-      summary={
-        items.length === 0
-          ? "One service each, built from Git or pulled as an image."
-          : `${items.length} of ${MAX_ITEMS}. Each one can have a domain.`
-      }
-      actions={items.length > 0 ? addButtons : undefined}
-    >
-      {items.length === 0 ? (
-        <EmptyState actions={addButtons}>
-          An application runs one service. Dokploy builds it from a GitHub or GitLab repository, or
-          pulls a Docker image. Give it a domain and Traefik serves it over HTTPS.
-        </EmptyState>
-      ) : (
-        <ul className="flex flex-col gap-3" aria-label="Applications">
-          {items.map((app, i) => (
-            <ApplicationItem
-              // oxlint-disable-next-line react/no-array-index-key -- The items have no id. The position is the identity.
-              key={i}
-              app={app}
-              index={i}
-              count={items.length}
-              devExists={devExists}
-              canDuplicate={!list.full}
-              defaultOpen={i === list.added || items.length === 1}
-              actions={list.actions}
-              onChange={setItem}
-            />
-          ))}
-        </ul>
-      )}
-    </FormSection>
+    <ul className="flex flex-col gap-3" aria-label="Applications">
+      {items.map((app, i) => (
+        <ApplicationItem
+          // oxlint-disable-next-line react/no-array-index-key -- The items have no id. The position is the identity.
+          key={i}
+          app={app}
+          index={i}
+          count={items.length}
+          devExists={devExists}
+          canDuplicate={!full}
+          defaultOpen={i === added || items.length === 1}
+          actions={actions}
+          onChange={onChange}
+        />
+      ))}
+    </ul>
   );
 });
 
