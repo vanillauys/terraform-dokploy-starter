@@ -22,6 +22,12 @@ const ONE_LINE = /^[^\r\n]*$/;
 
 const index = z.number().int().min(0).max(99);
 
+/**
+ * The index of a reference whose preset target the user removed. No preset list holds 100 items, so
+ * the reference stays dangling, and the generator reports it, until the user picks a new target.
+ */
+export const DANGLING_INDEX = 99;
+
 export const RefTarget = z.discriminatedUnion("kind", [
   /** An extra resource or data source of the config, by its key. */
   z.object({ kind: z.literal("resource"), key: z.string().regex(RESOURCE_KEY) }),
@@ -39,6 +45,23 @@ export type RefTarget = z.infer<typeof RefTarget>;
 /** A preset object that a reference can point to. An index counts in the matching list of the config. */
 export type PresetTarget = Exclude<RefTarget, { kind: "resource" }>;
 export type PresetTargetKind = PresetTarget["kind"];
+
+/** A text that names one target, for example `application:0` or `resource:r3`. */
+export function refTargetKey(target: RefTarget): string {
+  switch (target.kind) {
+    case "resource":
+      return `resource:${target.key}`;
+    case "environment":
+      return `environment:${target.environment}`;
+    case "application":
+    case "compose":
+    case "database":
+    case "notification":
+      return `${target.kind}:${target.index}`;
+    default:
+      return target.kind;
+  }
+}
 
 export type MapEntry = { key: string; value: AttrValue };
 
@@ -174,9 +197,15 @@ export const ExtraResources = z
   })
   .default([]);
 
-/** Returns a key that no resource of the list has, for example `r3`. */
-export function newResourceKey(resources: readonly { key: string }[]): string {
-  const used = new Set(resources.map((r) => r.key));
+/**
+ * Returns a key that no resource of the list has, for example `r3`. `taken` holds more keys to skip,
+ * for example the keys that a dangling reference still names.
+ */
+export function newResourceKey(
+  resources: readonly { key: string }[],
+  taken: Iterable<string> = [],
+): string {
+  const used = new Set([...resources.map((r) => r.key), ...taken]);
   let n = resources.length + 1;
   while (used.has(`r${n}`)) n++;
   return `r${n}`;

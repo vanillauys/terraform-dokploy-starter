@@ -22,7 +22,7 @@ import { type AttributeRef, useAttributeHelp } from "@/hooks/use-provider-schema
 import { type Check, checkList, checkNumber, checkText } from "@/lib/validation";
 
 /** Renders `code` spans of a provider description. */
-function Markdownish({ text }: { text: string }) {
+export function Markdownish({ text }: { text: string }) {
   return text.split("`").map((part, i) =>
     // oxlint-disable-next-line react/no-array-index-key -- The parts of a fixed text never move.
     i % 2 === 1 ? <code key={i}>{part}</code> : part,
@@ -30,7 +30,7 @@ function Markdownish({ text }: { text: string }) {
 }
 
 /** The help button of a field. It shows the provider description of the matching attribute. */
-function HelpToggle({
+export function HelpToggle({
   id,
   label,
   help,

@@ -73,6 +73,8 @@ export interface ItemActions {
 export function ItemCard({
   id,
   tile,
+  icon,
+  status,
   title,
   meta,
   kind,
@@ -84,7 +86,11 @@ export function ItemCard({
   children,
 }: {
   id: string;
-  tile: TileKind;
+  tile?: TileKind;
+  /** A mark that replaces the element tile, for example the icon of a resource type. */
+  icon?: ReactNode;
+  /** A mark after the title, for example the problem count. */
+  status?: ReactNode;
   title: string;
   meta: ReactNode;
   kind: string;
@@ -115,11 +121,14 @@ export function ItemCard({
           }}
           className="group/toggle flex min-w-0 flex-1 items-center gap-3 rounded-md py-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          <ElementTile kind={tile} />
+          {icon ?? (tile && <ElementTile kind={tile} />)}
           <span className="flex min-w-0 flex-col">
-            <span className="truncate text-sm font-medium">
+            <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
               <span className="sr-only">{`${title}, ${kind}`}</span>
-              <span aria-hidden="true">{title}</span>
+              <span aria-hidden="true" className="truncate">
+                {title}
+              </span>
+              {status}
             </span>
             <span className="truncate text-xs text-muted-foreground">{meta}</span>
           </span>

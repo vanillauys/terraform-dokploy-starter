@@ -28,20 +28,31 @@ import { ExportActions, LinkFailedNote, type LinkState, SavedPanel } from "@/com
 import { MobileBar, type SheetView } from "@/components/mobile-bar";
 import { CodePane, codeRegionId, type CopyState } from "@/components/preview/code-pane";
 import { type FileEntry, FileList } from "@/components/preview/file-list";
+import { FilesPending, PreviewPending } from "@/components/preview/schema-pending";
 import { SummaryStrip } from "@/components/preview/summary-strip";
+import { buildCandidates, type ResourceEnv, ResourceEnvContext } from "@/components/resources/env";
+import { ResourcesSkeleton } from "@/components/resources/form-skeleton";
 import { SideColumn } from "@/components/side-column";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { AnnouncerProvider, useAnnounce } from "@/hooks/use-announcer";
 import { useFileChanges } from "@/hooks/use-file-changes";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { ProviderSchemaProvider, useProviderSchema } from "@/hooks/use-provider-schema";
+import { publishProblems } from "@/hooks/use-problems";
+import {
+  loadSchema,
+  ProviderSchemaProvider,
+  type SchemaState,
+  useSchemaLoader,
+} from "@/hooks/use-provider-schema";
 import { type Shortcut, useShortcuts } from "@/hooks/use-shortcuts";
 import { type Config, DEFAULT_CONFIG } from "@/lib/config";
 import { DOMAIN, DOMAIN_IDS, DOMAINS, type DomainId, domainStatus } from "@/lib/domains";
-import { generate } from "@/lib/generator";
+import { generate, type Problem } from "@/lib/generator";
 import { PRESETS } from "@/lib/presets";
 import type { ProviderVersion } from "@/lib/provider-versions";
+import type { ExtraResource } from "@/lib/resources/model";
+import { hasExtras, isMissingRequired } from "@/lib/resources/render";
 import { summarize } from "@/lib/summary";
 import { readUiState, type UiState, writeUiState } from "@/lib/ui-state";
 import { decodeConfig, encodeConfig, SearchParams } from "@/lib/url-state";
@@ -62,6 +73,11 @@ export const Route = createFileRoute("/")({
 
 const ShortcutHelp = lazy(() =>
   import("@/components/shortcut-help").then((m) => ({ default: m.ShortcutHelp })),
+);
+const ResourcesSection = lazy(() =>
+  import("@/components/resources/resources-section").then((m) => ({
+    default: m.ResourcesSection,
+  })),
 );
 const PresetDialog = lazy(() =>
   import("@/components/preset-dialog").then((m) => ({ default: m.PresetDialog })),
@@ -179,8 +195,7 @@ function ConfigurerPage() {
   );
 }
 
-const SchemaStatus = memo(function SchemaStatus() {
-  const state = useProviderSchema();
+const SchemaStatus = memo(function SchemaStatus({ state }: { state: SchemaState }) {
   if (state.status !== "error") return null;
   return (
     <div
@@ -188,7 +203,10 @@ const SchemaStatus = memo(function SchemaStatus() {
       className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm"
       data-testid="schema-error"
     >
-      <span>The field help did not load. The builder and the files still work.</span>
+      <span>
+        The provider schema did not load. The field help and the extra resources need it. The preset
+        parts and their files still work.
+      </span>
       <Button variant="outline" size="sm" onClick={state.retry} data-testid="schema-retry">
         Try again
       </Button>
@@ -216,7 +234,11 @@ const PresetButton = memo(function PresetButton({
       data-testid="preset-open"
     >
       <LayoutTemplate aria-hidden="true" data-icon="inline-start" />
-      <span data-testid="preset-status" aria-live="polite">
+      <span
+        data-testid="preset-status"
+        aria-live="polite"
+        className="max-w-52 truncate sm:max-w-none"
+      >
         {status}
       </span>
       <ChevronDown aria-hidden="true" data-icon="inline-end" />
@@ -230,6 +252,33 @@ function lineCount(content: string): number {
 
 const NO_LINES: ReadonlySet<number> = new Set();
 
+const PRESET_DOMAINS: Record<string, DomainId> = {
+  project: "project",
+  environment: "project",
+  application: "services",
+  applicationDomain: "services",
+  compose: "services",
+  composeDomain: "services",
+  database: "databases",
+  destination: "backups",
+  backup: "backups",
+  notification: "notifications",
+};
+
+/** The parts with an error in their extra resources or extra attributes, for the tile marks. */
+function problemDomains(problems: readonly Problem[]): ReadonlySet<DomainId> {
+  const out = new Set<DomainId>();
+  for (const p of problems) {
+    if (p.severity !== "error" || isMissingRequired(p)) continue;
+    if (p.owner.kind === "resource") out.add("resources");
+    if (p.owner.kind === "preset") {
+      const domain = PRESET_DOMAINS[p.owner.object.kind];
+      if (domain !== undefined) out.add(domain);
+    }
+  }
+  return out;
+}
+
 function isDomain(value: unknown): value is DomainId {
   return DOMAIN_IDS.some((d) => d === value);
 }
@@ -241,10 +290,27 @@ function Configurer() {
   // The files, the summary, the tiles, and the preset match follow the deferred config, so that a
   // key press paints before the files build again.
   const deferred = useDeferredValue(config);
-  const files = useMemo(() => generate(deferred), [deferred]);
+  const schemaState = useSchemaLoader(config.version);
+  const schema = schemaState.status === "ready" ? schemaState.schema : undefined;
+  // One generator run gives the files, the problems of the extras, and the reference targets.
+  const built = useMemo(() => {
+    const problems: Problem[] = [];
+    const targets = new Map<string, string>();
+    const files = generate(deferred, { schema, problems, targets });
+    return { files, problems, targets };
+  }, [deferred, schema]);
+  const files = built.files;
+  // Without the schema the files leave out the extras, so the page waits instead of a wrong flash.
+  const pending = schemaState.status === "loading" && hasExtras(deferred);
   const summary = useMemo(() => summarize(files), [files]);
-  const changes = useFileChanges(files);
+  const changes = useFileChanges(files, pending);
   const status = useMemo(() => domainStatus(deferred), [deferred]);
+  useEffect(() => publishProblems(built.problems), [built.problems]);
+  const marked = useMemo(() => problemDomains(built.problems), [built.problems]);
+  const candidates = useMemo(
+    () => buildCandidates(deferred, built.targets),
+    [deferred, built.targets],
+  );
 
   const [ui, setUi] = useState<UiState>(() => readUiState());
   const [visited, setVisited] = useState<ReadonlySet<DomainId>>(() => new Set([ui.domain]));
@@ -258,6 +324,7 @@ function Configurer() {
   const [presetsLoaded, setPresetsLoaded] = useState(false);
   const [sheet, setSheet] = useState<SheetView>("closed");
   const [undo, setUndo] = useState<Config | undefined>(undefined);
+  const [pickerRequest, setPickerRequest] = useState(0);
   const [saved, setSaved] = useState<string | undefined>(undefined);
   const [linkState, setLinkState] = useState<LinkState>("idle");
   const copyTimer = useRef<number | undefined>(undefined);
@@ -296,7 +363,8 @@ function Configurer() {
     deferred.composes.length === 0 &&
     deferred.databases.length === 0 &&
     deferred.notifications.length === 0 &&
-    !deferred.backups.enabled;
+    !deferred.backups.enabled &&
+    deferred.resources.length === 0;
 
   const edit: Update = useCallback(
     (change) => {
@@ -304,6 +372,22 @@ function Configurer() {
       update(change);
     },
     [update],
+  );
+
+  const addLinked = useCallback(
+    (resource: ExtraResource) => {
+      edit((c) =>
+        c.resources.some((r) => r.key === resource.key)
+          ? c
+          : { ...c, resources: [...c.resources, resource] },
+      );
+      announce(`Added the resource ${resource.name} and linked it.`);
+    },
+    [edit, announce],
+  );
+  const env = useMemo<ResourceEnv>(
+    () => ({ candidates, getConfig, add: addLinked }),
+    [candidates, getConfig, addLinked],
   );
 
   const openDomain = useCallback(
@@ -385,11 +469,15 @@ function Configurer() {
     );
   }, [active, announce]);
 
-  const download = useCallback(() => {
+  const download = useCallback(async () => {
     const current = getConfig();
+    // The extras need the schema. A download during the load waits for it.
+    const loaded = hasExtras(current)
+      ? await loadSchema(current.version).catch(() => undefined)
+      : undefined;
     const name = zipName(current.project.name);
     const url = URL.createObjectURL(
-      new Blob([zipFiles(generate(current))], { type: "application/zip" }),
+      new Blob([zipFiles(generate(current, { schema: loaded }))], { type: "application/zip" }),
     );
     const link = document.createElement("a");
     link.href = url;
@@ -439,6 +527,7 @@ function Configurer() {
     setHelpOpen(true);
   }, []);
   const onCopy = useCallback(() => void copyFile(), [copyFile]);
+  const onDownload = useCallback(() => void download(), [download]);
   const onCopyLink = useCallback(() => void copyLink(), [copyLink]);
   const onShare = useCallback(() => void share(), [share]);
   const onDismiss = useCallback(() => setSaved(undefined), []);
@@ -448,8 +537,16 @@ function Configurer() {
     },
     [openDomain],
   );
+  const openPicker = useCallback(() => {
+    openDomain("resources");
+    setPickerRequest((n) => n + 1);
+  }, [openDomain]);
   const onWelcomeAdd = useCallback(
     (id: DomainId) => {
+      if (id === "resources") {
+        openPicker();
+        return;
+      }
       openDomain(id);
       focusLater(
         id === "services"
@@ -459,7 +556,7 @@ function Configurer() {
             : "notifications-add-discord",
       );
     },
-    [openDomain],
+    [openDomain, openPicker],
   );
 
   /** True when the page shows the code of the active file now. */
@@ -488,7 +585,7 @@ function Configurer() {
   };
 
   const shortcuts: Shortcut[] = [
-    { key: "s", label: "Download the files as a .zip", run: download },
+    { key: "s", label: "Download the files as a .zip", run: onDownload },
     { key: "l", label: "Copy the link to this config", run: onCopyLink },
     { key: "c", label: "Copy the current file", run: onCopy },
     { key: "]", label: "Show the next file", run: () => step(1) },
@@ -522,6 +619,7 @@ function Configurer() {
       },
     },
     { key: "p", label: "Start from a preset", run: openPresets },
+    { key: "r", label: "Add a resource", run: openPicker },
     {
       key: "e",
       label: "Go to the open part",
@@ -558,7 +656,7 @@ function Configurer() {
       variant={desktop ? "menubar" : "bar"}
       linkState={linkState}
       canShare={"share" in navigator}
-      onDownload={download}
+      onDownload={onDownload}
       onCopyLink={onCopyLink}
       onShare={onShare}
     />
@@ -570,195 +668,213 @@ function Configurer() {
         {saved && <SavedPanel saved={saved} onDismiss={onDismiss} />}
       </div>
     ) : undefined;
-  const fileList = (
+  const fileList = pending ? (
+    <FilesPending count={files.length + 1} touch={!desktop} />
+  ) : (
     <FileList entries={entries} active={active.path} onOpen={openFile} touch={!desktop} />
   );
-  const pane = (variant: "preview" | "full") => (
-    <CodePane
-      variant={variant}
-      file={active}
-      paths={paths}
-      changed={changes.lines.get(active.path) ?? NO_LINES}
-      copyState={copyState}
-      onCopy={onCopy}
-      onSelect={pickFile}
-    />
-  );
-  const summaryStrip = <SummaryStrip summary={summary} />;
+  const pane = (variant: "preview" | "full") =>
+    pending ? (
+      <PreviewPending />
+    ) : (
+      <CodePane
+        variant={variant}
+        file={active}
+        paths={paths}
+        changed={changes.lines.get(active.path) ?? NO_LINES}
+        copyState={copyState}
+        onCopy={onCopy}
+        onSelect={pickFile}
+      />
+    );
+  const summaryStrip = <SummaryStrip summary={summary} pending={pending} />;
   const codeMode = desktop && ui.mode === "code";
 
   return (
-    <ProviderSchemaProvider version={config.version}>
-      <div className="relative flex min-h-svh flex-col lg:h-dvh lg:min-h-0">
-        <a
-          href="#builder"
-          className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
-        >
-          Skip to the builder
-        </a>
-        <AppHeader version={config.version} onVersionChange={onVersionChange}>
-          {!desktop && <ThemeToggle touch />}
-        </AppHeader>
-        <div className="flex min-h-0 flex-1">
-          <main
-            id="builder"
-            tabIndex={-1}
-            aria-label="Builder"
-            className="@container/builder flex min-w-0 flex-1 flex-col outline-none"
+    <ProviderSchemaProvider state={schemaState}>
+      <ResourceEnvContext.Provider value={env}>
+        <div className="relative flex min-h-svh flex-col lg:h-dvh lg:min-h-0">
+          <a
+            href="#builder"
+            className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
           >
-            <Tabs
-              value={ui.domain}
-              onValueChange={onTabChange}
-              className="flex min-h-0 flex-1 flex-col"
-              flush
+            Skip to the builder
+          </a>
+          <AppHeader version={config.version} onVersionChange={onVersionChange}>
+            {!desktop && <ThemeToggle touch />}
+          </AppHeader>
+          <div className="flex min-h-0 flex-1">
+            <main
+              id="builder"
+              tabIndex={-1}
+              aria-label="Builder"
+              className="@container/builder flex min-w-0 flex-1 flex-col outline-none"
             >
-              <div className="flex flex-col gap-4 px-4 pt-5 pb-5 sm:px-6">
-                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                  <BuilderChain status={status} active={ui.domain} />
-                  <div className="flex items-center gap-2">
-                    <PresetButton title={activeTitle} onOpen={openPresets} />
-                    {undo ? (
-                      <div
-                        className="flex shrink-0 motion-preset-fade items-center gap-2 text-sm"
-                        data-testid="undo-bar"
-                      >
-                        <span className="text-muted-foreground">Config reset.</span>
-                        <Button
-                          variant="outline"
-                          onClick={() => {
-                            commit(undo, true);
-                            setUndo(undefined);
-                            announce("Restored your config.");
-                          }}
-                          data-testid="undo-reset"
-                        >
-                          Undo
-                        </Button>
-                      </div>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        onClick={reset}
-                        disabled={deferredKey === DEFAULT_KEY}
-                        data-testid="reset"
-                      >
-                        <RotateCcw aria-hidden="true" data-icon="inline-start" />
-                        Reset
-                      </Button>
-                    )}
-                  </div>
-                </div>
-                <DomainTiles status={status} onActivate={openDomain} />
-              </div>
-              {codeMode && (
-                <div className="flex min-h-0 flex-1 flex-col px-6 pb-6">{pane("full")}</div>
-              )}
-              <div
-                id="configure"
-                hidden={codeMode}
-                className="overflow-x-clip px-4 pb-36 sm:px-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-12"
+              <Tabs
+                value={ui.domain}
+                onValueChange={onTabChange}
+                className="flex min-h-0 flex-1 flex-col"
+                flush
               >
-                <SchemaStatus />
-                {starter && <Welcome onAdd={onWelcomeAdd} onPresets={openPresets} />}
-                {DOMAINS.map((d) => (
-                  <TabsContent
-                    key={d.id}
-                    value={d.id}
-                    keepMounted
-                    className="motion-duration-300 data-ending-style:hidden data-[activation-direction=left]:motion-preset-slide-right-sm data-[activation-direction=none]:motion-preset-fade data-[activation-direction=right]:motion-preset-slide-left-sm"
-                    data-testid={`panel-${d.id}`}
-                  >
-                    {visited.has(d.id) && d.id === "project" && (
-                      <ProjectSection
-                        project={config.project}
-                        githubSettings={config.github}
-                        gitlabSettings={config.gitlab}
-                        github={uses(config, "github")}
-                        gitlab={uses(config, "gitlab")}
-                        update={edit}
-                      />
-                    )}
-                    {visited.has(d.id) && d.id === "services" && (
-                      <ServicesSection
-                        applications={config.applications}
-                        composes={config.composes}
-                        devExists={config.project.dev}
-                        update={edit}
-                      />
-                    )}
-                    {visited.has(d.id) && d.id === "databases" && (
-                      <DatabasesSection
-                        items={config.databases}
-                        devExists={config.project.dev}
-                        backupsEnabled={config.backups.enabled}
-                        update={edit}
-                      />
-                    )}
-                    {visited.has(d.id) && d.id === "backups" && (
-                      <BackupsSection
-                        backups={config.backups}
-                        targets={
-                          config.databases.filter((db) => db.backup && db.engine !== "redis").length
-                        }
-                        update={edit}
-                      />
-                    )}
-                    {visited.has(d.id) && d.id === "notifications" && (
-                      <NotificationsSection items={config.notifications} update={edit} />
-                    )}
-                  </TabsContent>
-                ))}
-              </div>
-            </Tabs>
-          </main>
-          {desktop ? (
-            <SideColumn
-              ui={ui}
-              actions={actions}
-              notice={notice}
-              files={fileList}
-              preview={pane("preview")}
-              summary={summaryStrip}
-              onShowShortcuts={showHelp}
-              onModeChange={setMode}
-              onSideChange={setSide}
-              onWidthChange={setWidth}
-            />
-          ) : (
-            <MobileBar
-              fileCount={files.length}
-              actions={actions}
-              notice={notice}
-              sheet={sheet}
-              onSheetChange={setSheet}
-              list={fileList}
-              code={pane("preview")}
-              summary={summaryStrip}
-            />
+                <div className="flex flex-col gap-4 px-4 pt-5 pb-5 sm:px-6">
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    <BuilderChain status={status} active={ui.domain} />
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <PresetButton title={activeTitle} onOpen={openPresets} />
+                      {undo ? (
+                        <div
+                          className="flex shrink-0 motion-preset-fade items-center gap-2 text-sm"
+                          data-testid="undo-bar"
+                        >
+                          <span className="text-muted-foreground">Config reset.</span>
+                          <Button
+                            variant="outline"
+                            onClick={() => {
+                              commit(undo, true);
+                              setUndo(undefined);
+                              announce("Restored your config.");
+                            }}
+                            data-testid="undo-reset"
+                          >
+                            Undo
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          onClick={reset}
+                          disabled={deferredKey === DEFAULT_KEY}
+                          data-testid="reset"
+                        >
+                          <RotateCcw aria-hidden="true" data-icon="inline-start" />
+                          Reset
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                  <DomainTiles status={status} marked={marked} onActivate={openDomain} />
+                </div>
+                {codeMode && (
+                  <div className="flex min-h-0 flex-1 flex-col px-6 pb-6">{pane("full")}</div>
+                )}
+                <div
+                  id="configure"
+                  hidden={codeMode}
+                  className="overflow-x-clip px-4 pb-36 sm:px-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-12"
+                >
+                  <SchemaStatus state={schemaState} />
+                  {starter && <Welcome onAdd={onWelcomeAdd} onPresets={openPresets} />}
+                  {DOMAINS.map((d) => (
+                    <TabsContent
+                      key={d.id}
+                      value={d.id}
+                      keepMounted
+                      className="motion-duration-300 data-ending-style:hidden data-[activation-direction=left]:motion-preset-slide-right-sm data-[activation-direction=none]:motion-preset-fade data-[activation-direction=right]:motion-preset-slide-left-sm"
+                      data-testid={`panel-${d.id}`}
+                    >
+                      {visited.has(d.id) && d.id === "project" && (
+                        <ProjectSection
+                          project={config.project}
+                          githubSettings={config.github}
+                          gitlabSettings={config.gitlab}
+                          github={uses(config, "github")}
+                          gitlab={uses(config, "gitlab")}
+                          update={edit}
+                        />
+                      )}
+                      {visited.has(d.id) && d.id === "services" && (
+                        <ServicesSection
+                          applications={config.applications}
+                          composes={config.composes}
+                          devExists={config.project.dev}
+                          update={edit}
+                        />
+                      )}
+                      {visited.has(d.id) && d.id === "databases" && (
+                        <DatabasesSection
+                          items={config.databases}
+                          devExists={config.project.dev}
+                          backupsEnabled={config.backups.enabled}
+                          update={edit}
+                        />
+                      )}
+                      {visited.has(d.id) && d.id === "backups" && (
+                        <BackupsSection
+                          backups={config.backups}
+                          targets={
+                            config.databases.filter((db) => db.backup && db.engine !== "redis")
+                              .length
+                          }
+                          update={edit}
+                        />
+                      )}
+                      {visited.has(d.id) && d.id === "notifications" && (
+                        <NotificationsSection items={config.notifications} update={edit} />
+                      )}
+                      {visited.has(d.id) && d.id === "resources" && (
+                        <Suspense fallback={<ResourcesSkeleton count={config.resources.length} />}>
+                          <ResourcesSection
+                            resources={config.resources}
+                            update={edit}
+                            getConfig={getConfig}
+                            pickerRequest={pickerRequest}
+                          />
+                        </Suspense>
+                      )}
+                    </TabsContent>
+                  ))}
+                </div>
+              </Tabs>
+            </main>
+            {desktop ? (
+              <SideColumn
+                ui={ui}
+                actions={actions}
+                notice={notice}
+                files={fileList}
+                preview={pane("preview")}
+                summary={summaryStrip}
+                onShowShortcuts={showHelp}
+                onModeChange={setMode}
+                onSideChange={setSide}
+                onWidthChange={setWidth}
+              />
+            ) : (
+              <MobileBar
+                fileCount={files.length}
+                actions={actions}
+                notice={notice}
+                sheet={sheet}
+                onSheetChange={setSheet}
+                list={fileList}
+                code={pane("preview")}
+                summary={summaryStrip}
+              />
+            )}
+          </div>
+          {helpLoaded && (
+            <Suspense fallback={null}>
+              <ShortcutHelp
+                open={helpOpen}
+                onOpenChange={setHelpOpen}
+                shortcuts={shortcuts}
+                extra={[{ keys: ["D"], label: "Switch the theme" }]}
+              />
+            </Suspense>
+          )}
+          {presetsLoaded && (
+            <Suspense fallback={null}>
+              <PresetDialog
+                open={presetsOpen}
+                onOpenChange={setPresetsOpen}
+                activeId={activePreset?.id}
+                onSelect={selectPreset}
+              />
+            </Suspense>
           )}
         </div>
-        {helpLoaded && (
-          <Suspense fallback={null}>
-            <ShortcutHelp
-              open={helpOpen}
-              onOpenChange={setHelpOpen}
-              shortcuts={shortcuts}
-              extra={[{ keys: ["D"], label: "Switch the theme" }]}
-            />
-          </Suspense>
-        )}
-        {presetsLoaded && (
-          <Suspense fallback={null}>
-            <PresetDialog
-              open={presetsOpen}
-              onOpenChange={setPresetsOpen}
-              activeId={activePreset?.id}
-              onSelect={selectPreset}
-            />
-          </Suspense>
-        )}
-      </div>
-      <AboutSection />
+        <AboutSection />
+      </ResourceEnvContext.Provider>
     </ProviderSchemaProvider>
   );
 }

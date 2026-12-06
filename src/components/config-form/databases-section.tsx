@@ -4,7 +4,9 @@ import { memo, useCallback } from "react";
 import { ElementTile, TILES } from "@/components/element-tile";
 import { Button } from "@/components/ui/button";
 import { Database, type DatabaseEngine, DatabaseEngine as Engine } from "@/lib/config";
+import { type ListOp, reindexPreset } from "@/lib/resources/reindex";
 
+import { ExtraSettings } from "./extra-settings";
 import { ChoiceField, SwitchField, TextField } from "./fields";
 import {
   EmptyState,
@@ -39,7 +41,8 @@ export const DatabasesSection = memo(function DatabasesSection({
   update: Update;
 }) {
   const set = useCallback(
-    (databases: Database[]) => update((c) => ({ ...c, databases })),
+    (databases: Database[], op: ListOp) =>
+      update((c) => reindexPreset({ ...c, databases }, "database", op)),
     [update],
   );
   const setItem = useCallback(
@@ -241,6 +244,14 @@ const DatabaseItem = memo(function DatabaseItem({
           />
         </div>
       )}
+      <ExtraSettings
+        id={`${id}-extra`}
+        owner={`preset:database:${index}`}
+        type={resource}
+        preset="database"
+        value={d.extra}
+        update={(change) => onChange(index, { ...d, extra: change(d.extra) })}
+      />
     </ItemCard>
   );
 });

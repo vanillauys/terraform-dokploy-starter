@@ -23,14 +23,15 @@ function load(version: ProviderVersion): Promise<ProviderSchema> {
   return promise;
 }
 
-/** Loads the provider schema of a version for the field help. */
-export function ProviderSchemaProvider({
-  version,
-  children,
-}: {
-  version: ProviderVersion;
-  children: ReactNode;
-}) {
+/** Loads the provider schema of a version. The same promise serves each caller. */
+export function loadSchema(version: ProviderVersion): Promise<ProviderSchema> {
+  return load(version);
+}
+
+export type SchemaState = State;
+
+/** Loads the provider schema of a version: for the field help and for the extra resources. */
+export function useSchemaLoader(version: ProviderVersion): State {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ key: string; state: State } | undefined>(undefined);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
@@ -47,7 +48,11 @@ export function ProviderSchemaProvider({
     };
   }, [key, version, retry]);
 
-  const state: State = result?.key === key ? result.state : LOADING;
+  return result?.key === key ? result.state : LOADING;
+}
+
+/** Gives the schema state of `useSchemaLoader` to the fields below. */
+export function ProviderSchemaProvider({ state, children }: { state: State; children: ReactNode }) {
   return <SchemaContext.Provider value={state}>{children}</SchemaContext.Provider>;
 }
 

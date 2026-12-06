@@ -39,6 +39,9 @@ const buttonVariants = cva(
         touch:
           "h-11 gap-2 px-4 text-sm has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
         "icon-touch": "size-11 [&_svg:not([class*='size-'])]:size-5",
+        /** The touch size on a small screen, and the lg size from the md breakpoint up. */
+        adaptive:
+          "h-11 gap-2 px-4 text-sm has-data-[icon=inline-start]:pl-3 md:h-9 md:gap-1.5 md:px-2.5 md:has-data-[icon=inline-start]:pl-2",
       },
     },
     defaultVariants: {

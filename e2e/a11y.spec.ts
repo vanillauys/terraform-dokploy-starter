@@ -7,6 +7,7 @@ import { PRESETS } from "@/lib/presets";
 import { type Part, expect, open, openPart, test } from "./fixtures";
 
 const FULL_STACK = PRESETS.find((p) => p.id === "full-stack")?.config ?? DEFAULT_CONFIG;
+const APP_EXTRAS = PRESETS.find((p) => p.id === "app-extras")?.config ?? DEFAULT_CONFIG;
 const THEMES = ["light", "dark"] as const;
 
 /** Waits until each finite animation ends, so that axe sees the final colors. */
@@ -86,6 +87,31 @@ for (const theme of THEMES) {
       await expectNoSeriousViolations(page);
     });
 
+    test("the Resources part with a resource card open", async ({ page }) => {
+      await open(page, APP_EXTRAS);
+      await openPart(page, "resources");
+      await page.locator("#resources-0-toggle").click();
+      await expect(page.locator("#resources-0-name")).toBeVisible();
+      await expect(page.getByTestId("form-skeleton")).toHaveCount(0);
+      await expectNoSeriousViolations(page);
+    });
+
+    test("the resource picker", async ({ page }) => {
+      await open(page);
+      await openPart(page, "resources");
+      await page.getByTestId("resources-add").click();
+      await expect(page.getByRole("dialog", { name: "Add a resource" })).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
+    test("More settings of an application", async ({ page }) => {
+      await open(page, APP_EXTRAS);
+      await openPart(page, "services");
+      await page.getByTestId("applications-0-extra-toggle").click();
+      await expect(page.locator("#applications-0-extra-memory_limit")).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
     test("the preset dialog", async ({ page }) => {
       await open(page, FULL_STACK);
       await page.getByTestId("preset-open").click();
@@ -119,7 +145,14 @@ test("each form control has an accessible name", async ({ page, isMobile }) => {
   await open(page, FULL_STACK);
   const unnamed: string[] = [];
   let snapshot = "";
-  for (const part of ["project", "services", "databases", "backups", "notifications"] as const) {
+  for (const part of [
+    "project",
+    "services",
+    "databases",
+    "backups",
+    "notifications",
+    "resources",
+  ] as const) {
     await openPart(page, part);
     const closed = page
       .getByTestId(`panel-${part}`)

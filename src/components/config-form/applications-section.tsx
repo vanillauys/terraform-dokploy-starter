@@ -8,7 +8,9 @@ import {
   GitHubSource,
   GitLabSource,
 } from "@/lib/config";
+import { type ListOp, reindexPreset } from "@/lib/resources/reindex";
 
+import { ExtraSettings } from "./extra-settings";
 import { ChoiceField, SelectField, TextField } from "./fields";
 import { ItemCard, type ItemActions } from "./form-section";
 import { type Update, useListActions } from "./list";
@@ -60,7 +62,8 @@ export const NEW_APPS: { type: Source["type"]; label: string }[] = [
 /** The list actions of the applications, and `add` for a new application of a source type. */
 export function useApplications(items: Application[], update: Update, addButtonId: string) {
   const set = useCallback(
-    (applications: Application[]) => update((c) => ({ ...c, applications })),
+    (applications: Application[], op: ListOp) =>
+      update((c) => reindexPreset({ ...c, applications }, "application", op)),
     [update],
   );
   const setItem = useCallback(
@@ -224,8 +227,17 @@ const ApplicationItem = memo(function ApplicationItem({
         domain={app.domain}
         fallback={Domain.parse({ host: `${toLabel(app.name)}.example.com` })}
         onChange={(domain) => onChange(index, { ...app, domain })}
+        extra={{ owner: `preset:applicationDomain:${index}`, preset: "applicationDomain" }}
       />
       <EnvVarsField id={id} vars={app.env} onChange={(env) => onChange(index, { ...app, env })} />
+      <ExtraSettings
+        id={`${id}-extra`}
+        owner={`preset:application:${index}`}
+        type="dokploy_application"
+        preset="application"
+        value={app.extra}
+        update={(change) => onChange(index, { ...app, extra: change(app.extra) })}
+      />
     </ItemCard>
   );
 });

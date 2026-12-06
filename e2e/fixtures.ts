@@ -1,11 +1,25 @@
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
 import { expect, type Locator, type Page, test as base } from "@playwright/test";
 import { unzipSync, strFromU8 } from "fflate";
 
 import type { Config } from "@/lib/config";
-import { type GeneratedFile, generate } from "@/lib/generator";
+import { type GeneratedFile, generate as generateFiles } from "@/lib/generator";
+import { PROVIDER_ADDRESS, type ProviderSchema, SchemaFile } from "@/lib/schema";
 import { encodeConfig } from "@/lib/url-state";
+
+/** The provider schema that the page loads, from `public/schemas/`. */
+export const SCHEMA: ProviderSchema = SchemaFile.parse(
+  JSON.parse(
+    readFileSync(new URL("../public/schemas/schema-v1.13.0.json", import.meta.url), "utf8"),
+  ),
+).provider_schemas[PROVIDER_ADDRESS];
+
+/** The files of a config with the schema, as the page writes them. */
+export function generate(config: Config): GeneratedFile[] {
+  return generateFiles(config, { schema: SCHEMA });
+}
 
 /** Collects each console error, page error, and failed request of a page. */
 export function watch(page: Page, problems: string[]): void {
@@ -74,7 +88,7 @@ export async function expectPreview(page: Page, file: GeneratedFile): Promise<vo
 }
 
 /** The parts of the build, in the order of the tiles. */
-export type Part = "project" | "services" | "databases" | "backups" | "notifications";
+export type Part = "project" | "services" | "databases" | "backups" | "notifications" | "resources";
 
 /** The tile of a part. */
 export function tile(page: Page, part: Part): Locator {
@@ -110,9 +124,12 @@ export async function openFile(page: Page, path: string): Promise<void> {
 
 /** The paths in the Files list of the side column, in order. */
 export async function listedFiles(page: Page): Promise<string[]> {
+  // A config with extra resources waits for the provider schema before it lists the files.
+  await expect(page.getByTestId("files-pending")).toHaveCount(0);
   if (!(await page.getByTestId("file-list").isVisible())) {
     await page.getByTestId("side-files").click();
   }
+  await expect(page.getByTestId("file-list").getByRole("button").first()).toBeVisible();
   const ids = await page
     .getByTestId("file-list")
     .getByRole("button")

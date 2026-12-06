@@ -36,7 +36,7 @@ const tabsListVariants = cva(
         line: "gap-1 bg-transparent",
         /** Large tiles in a row. Pair with `TabsTile`. */
         tiles:
-          "-mx-1 scrollbar-none flex w-auto snap-x snap-mandatory scroll-px-1 items-stretch justify-start gap-3 overflow-x-auto rounded-none bg-transparent p-1 text-foreground group-data-horizontal/tabs:h-auto @3xl:grid @3xl:grid-cols-5 @3xl:overflow-visible",
+          "-mx-1 scrollbar-none flex w-auto snap-x snap-mandatory scroll-px-1 items-stretch justify-start gap-3 overflow-x-auto rounded-none bg-transparent p-1 text-foreground group-data-horizontal/tabs:h-auto @3xl:grid @3xl:grid-cols-3 @3xl:overflow-visible @5xl:grid-cols-6",
       },
     },
     defaultVariants: {

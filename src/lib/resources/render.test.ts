@@ -8,7 +8,14 @@ import { PRESETS } from "@/lib/presets";
 import { PROVIDER_ADDRESS, SchemaFile } from "@/lib/schema";
 
 import { combinedExampleConfig, exampleConfig, RESOURCE_EXAMPLES } from "./fixtures";
-import { type AttrValue, type Attributes, type ExtraResource, value as v } from "./model";
+import {
+  type AttrValue,
+  type Attributes,
+  DANGLING_INDEX,
+  type ExtraResource,
+  value as v,
+} from "./model";
+import { hasExtras, isMissingRequired } from "./render";
 import { ENUMS } from "./rules";
 import { schemaAttributes, type SchemaAttribute, type SchemaAttributes } from "./tree";
 import { validateConfig } from "./validate";
@@ -120,10 +127,21 @@ describe("generate with extra resources", () => {
     expect(files.get("README.md")).toContain("`postgres_app_db_database_password`");
   });
 
-  it.each(PRESETS.map((p) => [p.id, p.config] as const))(
+  it.each(PRESETS.filter((p) => !hasExtras(p.config)).map((p) => [p.id, p.config] as const))(
     "%s: the schema does not change the preset files",
     (_, config) => {
       expect(generate(config, { schema })).toEqual(generate(config));
+    },
+  );
+
+  it.each(PRESETS.filter((p) => hasExtras(p.config)).map((p) => [p.id, p.config] as const))(
+    "%s: the phase 2 preset gives resources.tf with no problem",
+    (_, config) => {
+      const problems: Problem[] = [];
+      const files = generate(config, { schema, problems });
+      expect(problems).toEqual([]);
+      expect(files.map((f) => f.path)).toContain("resources.tf");
+      expect(generate(config).map((f) => f.path)).not.toContain("resources.tf");
     },
   );
 
@@ -367,5 +385,91 @@ describe("a config from the schema alone", () => {
     const { files, problems } = run({ ...DEFAULT_CONFIG, resources: [resource] });
     expect(files.get("resources.tf")).toMatch(new RegExp(`^resource "${type}" "example" \\{`, "m"));
     expect(problems.filter((p) => p.path.length > 0)).toEqual([]);
+  });
+});
+
+describe("the target addresses and the dangling references", () => {
+  it("writes the address of each preset block and each extra resource", () => {
+    const full = PRESETS.find((p) => p.id === "full-stack")?.config ?? DEFAULT_CONFIG;
+    const targets = new Map<string, string>();
+    const port: ExtraResource = {
+      key: "p",
+      type: "dokploy_port",
+      name: "metrics",
+      attributes: {
+        application_id: v.ref({ kind: "application", index: 0 }),
+        published_port: v.number(1),
+        target_port: v.number(1),
+      },
+    };
+    generate({ ...full, resources: [port] }, { schema, targets });
+    expect(targets.get("project")).toBe("dokploy_project.main");
+    expect(targets.get("environment:production")).toBe("dokploy_project.main");
+    expect(targets.get("application:0")).toMatch(/^dokploy_application\./);
+    expect(targets.get("github")).toBe("data.dokploy_github_provider.main");
+    expect(targets.get("resource:p")).toBe("dokploy_port.metrics");
+  });
+
+  it("reports a dangling preset reference in plain words", () => {
+    const { problems } = run({
+      ...DEFAULT_CONFIG,
+      resources: [
+        {
+          key: "p",
+          type: "dokploy_port",
+          name: "p",
+          attributes: {
+            application_id: v.ref({ kind: "application", index: DANGLING_INDEX }),
+            published_port: v.number(1),
+            target_port: v.number(1),
+          },
+        },
+      ],
+    });
+    expect(problems.map((p) => p.message)).toContain(
+      "The linked application was removed. Pick another target.",
+    );
+  });
+
+  it("tells a missing required attribute from the other problems", () => {
+    const { problems } = run({
+      ...DEFAULT_CONFIG,
+      resources: [
+        { key: "t", type: "dokploy_tag", name: "t", attributes: { color: v.string("#fff") } },
+      ],
+    });
+    expect(problems.filter(isMissingRequired).map((p) => p.path)).toEqual([["name"]]);
+  });
+});
+
+describe("the README secrets", () => {
+  it("lists a secret without a write-only form apart from the ephemeral ones", () => {
+    const { files } = run({
+      ...DEFAULT_CONFIG,
+      resources: [
+        {
+          key: "h",
+          type: "dokploy_custom_notification",
+          name: "hook",
+          attributes: {
+            name: v.string("hook"),
+            endpoint: v.string("https://example.com"),
+            headers: v.map({ Authorization: v.secret() }),
+          },
+        },
+      ],
+    });
+    const readme = files.get("README.md") ?? "";
+    expect(readme).toContain("These variables are sensitive, but not ephemeral.");
+    expect(readme).toMatch(/not ephemeral\.[^#]*custom_notification_hook_headers_authorization/);
+    expect(readme).not.toContain("_wo_version");
+  });
+
+  it("keeps the rotation step only when a write-only argument exists", () => {
+    expect(run(DEFAULT_CONFIG).files.get("README.md")).not.toContain("To rotate a secret");
+    const full = PRESETS.find((p) => p.id === "full-stack")?.config ?? DEFAULT_CONFIG;
+    const readme = run(full).files.get("README.md") ?? "";
+    expect(readme).toContain("To rotate a secret");
+    expect(readme).not.toContain("not ephemeral");
   });
 });

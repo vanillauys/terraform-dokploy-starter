@@ -1,7 +1,6 @@
 import { deflateSync, strToU8 } from "fflate";
 
 import { DEFAULT_CONFIG } from "@/lib/config";
-import { generate } from "@/lib/generator";
 import { PRESETS } from "@/lib/presets";
 import { decodeConfig } from "@/lib/url-state";
 
@@ -16,6 +15,7 @@ import {
   searchOf,
   test,
   watch,
+  generate,
 } from "./fixtures";
 
 const FULL_STACK = PRESETS.find((p) => p.id === "full-stack")?.config ?? DEFAULT_CONFIG;

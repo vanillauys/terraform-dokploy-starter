@@ -8,6 +8,7 @@ import {
   DEFAULT_CONFIG,
   NotificationEvents,
 } from "@/lib/config";
+import { type RefTarget, value as v } from "@/lib/resources/model";
 
 export interface Preset {
   id: string;
@@ -109,6 +110,115 @@ const notifications: Config["notifications"] = [
   },
 ];
 
+const WEB: RefTarget = { kind: "application", index: 0 };
+
+/** A GitHub app with the service settings that the preset form does not cover. */
+const appExtras: Config = {
+  ...DEFAULT_CONFIG,
+  project: { ...DEFAULT_CONFIG.project, name: "app-extras", dev: false },
+  applications: [
+    {
+      ...githubApp,
+      extra: { memory_limit: v.string("512m"), replicas: v.number(2) },
+    },
+  ],
+  databases: [db("postgres", "app-db", false)],
+  resources: [
+    {
+      key: "metrics",
+      type: "dokploy_port",
+      name: "metrics",
+      attributes: {
+        application_id: v.ref(WEB),
+        published_port: v.number(9100),
+        target_port: v.number(9100),
+        protocol: v.string("tcp"),
+      },
+    },
+    {
+      key: "uploads",
+      type: "dokploy_mount",
+      name: "uploads",
+      attributes: {
+        service_id: v.ref(WEB),
+        service_type: v.string("application"),
+        type: v.string("volume"),
+        volume_name: v.string("web-uploads"),
+        mount_path: v.string("/app/uploads"),
+      },
+    },
+    {
+      key: "www",
+      type: "dokploy_redirect",
+      name: "www",
+      attributes: {
+        application_id: v.ref(WEB),
+        regex: v.string("^https?://www\\.(.*)"),
+        replacement: v.string("https://$1"),
+        permanent: v.bool(true),
+      },
+    },
+    {
+      key: "prune",
+      type: "dokploy_schedule",
+      name: "prune",
+      attributes: {
+        name: v.string("nightly-prune"),
+        schedule_type: v.string("application"),
+        service_id: v.ref(WEB),
+        cron_expression: v.string("0 3 * * *"),
+        command: v.string("node scripts/prune.js"),
+      },
+    },
+  ],
+};
+
+/** A worker server with its SSH key, a private registry, and a tag. */
+const infrastructure: Config = {
+  ...DEFAULT_CONFIG,
+  project: { ...DEFAULT_CONFIG.project, name: "infrastructure", dev: false },
+  resources: [
+    {
+      key: "deploy",
+      type: "dokploy_ssh_key",
+      name: "deploy",
+      attributes: {
+        name: v.string("deploy"),
+        public_key: v.variable("The public half of the deploy key", "ssh-ed25519 AAAA..."),
+        private_key: v.secret(),
+      },
+    },
+    {
+      key: "worker",
+      type: "dokploy_server",
+      name: "worker",
+      attributes: {
+        name: v.string("worker-1"),
+        ip_address: v.variable("The IP address of the worker server", "203.0.113.10"),
+        ssh_key_id: v.resource("deploy"),
+      },
+    },
+    {
+      key: "ghcr",
+      type: "dokploy_registry",
+      name: "ghcr",
+      attributes: {
+        name: v.string("ghcr"),
+        url: v.string("ghcr.io"),
+        username: v.string("my-org-bot"),
+        password: v.secret(),
+        image_prefix: v.string("my-org"),
+      },
+    },
+    {
+      key: "production",
+      type: "dokploy_tag",
+      name: "production",
+      attributes: { name: v.string("production"), color: v.string("#0a8a74") },
+    },
+  ],
+};
+
 export const PRESETS: Preset[] = [
   {
     id: "project",
@@ -160,6 +270,19 @@ export const PRESETS: Preset[] = [
     title: "Notifications",
     description: "Deploy messages to Discord, Slack, and email.",
     config: { ...DEFAULT_CONFIG, notifications },
+  },
+  {
+    id: "app-extras",
+    title: "App with extras",
+    description:
+      "A GitHub app with a port, a volume, a redirect, a nightly schedule, and resource limits.",
+    config: appExtras,
+  },
+  {
+    id: "infrastructure",
+    title: "Worker server",
+    description: "A worker server with its SSH key, a private container registry, and a tag.",
+    config: infrastructure,
   },
   {
     id: "full-stack",

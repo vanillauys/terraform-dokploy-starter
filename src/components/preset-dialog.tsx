@@ -48,7 +48,7 @@ const DELAYS = [
   "motion-delay-150",
 ];
 
-/** The 8 presets in a dialog. A choice loads the preset and closes the dialog. */
+/** The presets in a dialog. A choice loads the preset and closes the dialog. */
 export function PresetDialog({
   open,
   onOpenChange,

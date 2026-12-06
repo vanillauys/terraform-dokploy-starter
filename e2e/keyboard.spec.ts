@@ -1,10 +1,9 @@
 import type { Page } from "@playwright/test";
 
 import { DEFAULT_CONFIG } from "@/lib/config";
-import { generate } from "@/lib/generator";
 import { PRESETS } from "@/lib/presets";
 
-import { codeRegion, expect, open, openPart, test, tile } from "./fixtures";
+import { codeRegion, expect, open, openPart, test, tile, generate } from "./fixtures";
 
 const FULL_STACK = PRESETS.find((p) => p.id === "full-stack")?.config ?? DEFAULT_CONFIG;
 const FILES = generate(FULL_STACK).map((f) => f.path);
@@ -23,6 +22,7 @@ const HELP_ROWS: [string, string][] = [
   ["Switch the main area between UI and Code", "u"],
   ["Switch the side column between Files and Preview", "v"],
   ["Start from a preset", "p"],
+  ["Add a resource", "r"],
   ["Go to the open part", "e"],
   ["Go to the file contents", "f"],
   ["Show the keyboard shortcuts", "?"],
@@ -180,8 +180,8 @@ test.describe("keyboard", () => {
     await expect(page.getByTestId("announcer")).toHaveText("Opened Services.");
     await page.keyboard.press("k");
     await page.keyboard.press("k");
-    await expect(tile(page, "notifications")).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByTestId("panel-notifications")).toBeVisible();
+    await expect(tile(page, "resources")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("panel-resources")).toBeVisible();
     await page.keyboard.press("j");
     await expect(tile(page, "project")).toHaveAttribute("aria-selected", "true");
   });

@@ -50,9 +50,12 @@ function Mark({ invalid, filled }: { invalid: boolean; filled: boolean }) {
  */
 export const DomainTiles = memo(function DomainTiles({
   status,
+  marked,
   onActivate,
 }: {
   status: Statuses;
+  /** The parts that the generator reports an error for, for example in an extra resource. */
+  marked: ReadonlySet<DomainId>;
   /** Runs on each click, also on the active tile, so that a click from Code mode opens the builder. */
   onActivate: (id: DomainId) => void;
 }) {
@@ -61,7 +64,7 @@ export const DomainTiles = memo(function DomainTiles({
     <TabsList variant="tiles" aria-label="Parts of the build" activateOnFocus>
       {DOMAINS.map((d) => {
         const s = status[d.id];
-        const bad = invalid.has(d.id);
+        const bad = invalid.has(d.id) || marked.has(d.id);
         return (
           <TabsTile
             key={d.id}

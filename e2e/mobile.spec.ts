@@ -1,7 +1,6 @@
 import type { Page } from "@playwright/test";
 
 import { DEFAULT_CONFIG } from "@/lib/config";
-import { generate } from "@/lib/generator";
 import { PRESETS } from "@/lib/presets";
 
 import {
@@ -13,6 +12,7 @@ import {
   open,
   openPart,
   test,
+  generate,
 } from "./fixtures";
 
 const FULL_STACK = PRESETS.find((p) => p.id === "full-stack")?.config ?? DEFAULT_CONFIG;
@@ -142,4 +142,31 @@ test.describe("mobile layout", () => {
       expect(small, "primary actions smaller than 44 px").toEqual([]);
     }
   });
+
+  for (const width of [390, 320]) {
+    test(`the Resources part fits at ${width} px, with 44 px primary targets`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await open(page);
+      await openPart(page, "resources");
+      await expectNoHorizontalScroll(page);
+      const small: string[] = [];
+      const check = async (id: string) => {
+        const { w, h } = await sizeOf(page, id);
+        if (w < MIN_TARGET || h < MIN_TARGET) small.push(`${id} ${w}x${h} at ${width} px`);
+      };
+      await check("resources-add");
+      await check("resources-suggest-port");
+      await page.getByTestId("resources-add").click();
+      await expect(page.getByTestId("resource-picker")).toBeVisible();
+      await expectNoHorizontalScroll(page);
+      await check("picker-application");
+      await page.getByTestId("resource-picker-input").fill("schedule");
+      await page.getByTestId("picker-schedule").click();
+      await expect(page.getByTestId("resource-picker")).toHaveCount(0);
+      await expect(page.locator("#resources-0-name")).toBeVisible();
+      await expectNoHorizontalScroll(page);
+      await check("resources-add");
+      expect(small, "primary actions smaller than 44 px").toEqual([]);
+    });
+  }
 });
