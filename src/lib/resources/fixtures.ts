@@ -64,11 +64,18 @@ export const RESOURCE_EXAMPLES: readonly ExtraResource[] = [
     rate_limit_enabled: b(true),
     rate_limit_max: n(600),
     rate_limit_time_window: n(60000),
+    access: v.object({
+      type: s("custom"),
+      capabilities: v.object({ can_create_services: b(true), can_delete_services: b(true) }),
+      resources: v.object({
+        accessed_projects: v.list(v.ref(PROJECT)),
+        accessed_environments: v.list(v.ref(PRODUCTION)),
+      }),
+    }),
   }),
   resource("dokploy_application", "web", {
     name: s("web"),
     environment_id: env,
-    title: s("Web"),
     github: v.object({
       owner: s("my-org"),
       repository: s("web"),
@@ -97,6 +104,11 @@ export const RESOURCE_EXAMPLES: readonly ExtraResource[] = [
       placement: v.object({ constraints: v.strings("node.role == manager") }),
       update_config: v.object({ parallelism: n(1), order: s("start-first") }),
     }),
+  }),
+  resource("dokploy_azure_devops_provider", "acme", {
+    name: s("acme"),
+    organization_url: s("https://dev.azure.com/acme"),
+    personal_access_token: secret,
   }),
   resource("dokploy_backup", "db_nightly", {
     service_id: v.resource("postgres"),
@@ -290,6 +302,9 @@ export const RESOURCE_EXAMPLES: readonly ExtraResource[] = [
     logo: s("https://acme.example.com/logo.png"),
     default_role: s("member"),
   }),
+  resource("dokploy_organization_sign_in_requirement", "this", {
+    requirement: s("two_factor"),
+  }),
   resource("dokploy_patch", "no_override", {
     compose_id: v.ref(COMPOSE),
     file_path: s("docker-compose.override.yml"),
@@ -316,6 +331,10 @@ export const RESOURCE_EXAMPLES: readonly ExtraResource[] = [
       update_config: SWARM_UPDATE,
       restart_policy: v.object({ condition: s("on-failure"), max_attempts: n(3) }),
     }),
+  }),
+  resource("dokploy_preview_deployment", "candidate", {
+    application_id: v.ref(APP),
+    tag: s("pr-42"),
   }),
   resource("dokploy_project", "site", {
     name: s("site"),
@@ -376,7 +395,6 @@ export const RESOURCE_EXAMPLES: readonly ExtraResource[] = [
   }),
   resource("dokploy_server", "worker", {
     name: s("worker-1"),
-    description: s("Runs the production services"),
     ip_address: s("203.0.113.10"),
     ssh_key_id: v.resource("ssh_key"),
   }),

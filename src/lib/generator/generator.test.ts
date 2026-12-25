@@ -87,7 +87,7 @@ describe("generate", () => {
 
   it("pins the provider to the minor version of the config", () => {
     const versions = generate(DEFAULT_CONFIG).find((f) => f.path === "versions.tf")?.content;
-    expect(versions).toContain('version = "~> 1.13"');
+    expect(versions).toContain('version = "~> 1.16"');
     expect(versions).toContain('required_version = ">= 1.11"');
   });
 

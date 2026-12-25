@@ -1,3 +1,4 @@
+import azuredevops from "devicon/icons/azuredevops/azuredevops-original.svg";
 import bitbucket from "devicon/icons/bitbucket/bitbucket-original.svg";
 import docker from "devicon/icons/docker/docker-original.svg";
 import gitea from "devicon/icons/gitea/gitea-original.svg";
@@ -17,6 +18,7 @@ import { cn } from "@/lib/utils";
 
 /** The Devicon marks that the app uses. `mono` marks are dark ink, so dark mode shows them light. */
 const ICONS = {
+  azuredevops: { src: azuredevops, mono: false },
   bitbucket: { src: bitbucket, mono: false },
   docker: { src: docker, mono: false },
   gitea: { src: gitea, mono: false },

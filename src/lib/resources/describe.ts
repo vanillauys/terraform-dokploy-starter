@@ -119,6 +119,7 @@ const GIT_PROVIDERS = [
   "dokploy_gitlab_provider",
   "dokploy_gitea_provider",
   "dokploy_bitbucket_provider",
+  "dokploy_azure_devops_provider",
   "dokploy_github_provider",
 ];
 
@@ -136,6 +137,7 @@ const FOREIGN_KEYS: Readonly<Record<string, ForeignKey>> = {
   environment_ids: fk(["dokploy_environment"], ["environment"]),
   accessed_environments: fk(["dokploy_environment"], ["environment"]),
   project_id: fk(["dokploy_project"], ["project"]),
+  project_ids: fk(["dokploy_project"], ["project"]),
   accessed_projects: fk(["dokploy_project"], ["project"]),
   application_id: fk(["dokploy_application"], ["application"]),
   compose_id: fk(["dokploy_compose"], ["compose"]),
@@ -150,10 +152,12 @@ const FOREIGN_KEYS: Readonly<Record<string, ForeignKey>> = {
   gitlab_id: fk(["dokploy_gitlab_provider"], ["gitlab"]),
   bitbucket_id: fk(["dokploy_bitbucket_provider"]),
   gitea_id: fk(["dokploy_gitea_provider"]),
+  azure_devops_id: fk(["dokploy_azure_devops_provider"]),
   network_ids: fk(["dokploy_network"]),
   tag_ids: fk(["dokploy_tag"]),
   telemetry_provider_ids: fk(["dokploy_telemetry_provider"]),
   user_id: fk(["dokploy_user"]),
+  assigned_to: fk(["dokploy_user"]),
   accessed_services: fk(SERVICES, ["application", "compose", "database"]),
   accessed_git_providers: fk(GIT_PROVIDERS, ["github", "gitlab"], "git_provider_id"),
   service_id: {

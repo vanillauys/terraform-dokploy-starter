@@ -21,7 +21,7 @@ import { schemaAttributes, type SchemaAttribute, type SchemaAttributes } from ".
 import { validateConfig } from "./validate";
 
 const file = readFileSync(
-  new URL("../../../public/schemas/schema-v1.13.0.json", import.meta.url),
+  new URL("../../../public/schemas/schema-v1.16.0.json", import.meta.url),
   "utf8",
 );
 const schema = SchemaFile.parse(JSON.parse(file)).provider_schemas[PROVIDER_ADDRESS];

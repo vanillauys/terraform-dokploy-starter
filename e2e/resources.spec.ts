@@ -63,7 +63,7 @@ test.describe("the resource picker", () => {
     const picker = page.getByTestId("resource-picker");
     await expect(picker).toBeVisible();
     await expect(page.getByTestId("resource-picker-input")).toBeFocused();
-    await expect(picker.getByRole("option")).toHaveCount(51);
+    await expect(picker.getByRole("option")).toHaveCount(54);
     await page.getByTestId("picker-redirect").hover();
     await expect(page.getByTestId("resource-picker-detail")).toContainText("dokploy_redirect");
     await page.getByTestId("picker-redirect").click();
@@ -76,7 +76,7 @@ test.describe("the resource picker", () => {
 
     await page.getByTestId("resources-add").click();
     await page.getByTestId("resource-picker-mode-data").click();
-    await expect(picker.getByRole("option")).toHaveCount(47);
+    await expect(picker.getByRole("option")).toHaveCount(48);
     await page.getByTestId("resource-picker-input").fill("github");
     await expect(picker.getByRole("option")).toHaveCount(1);
     await page.getByTestId("resource-picker-empty").click();

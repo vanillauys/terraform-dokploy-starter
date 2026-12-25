@@ -32,10 +32,16 @@ function typesOf(schema: ProviderSchema): Record<ResourceMode, ResourceTypeInfo[
   return found;
 }
 
-function matches(info: ResourceTypeInfo, words: string[]): boolean {
-  const text = `${info.title} ${info.type} ${info.category} ${info.summary}`.toLowerCase();
-  return words.every((w) => text.includes(w));
+function includesAll(text: string, words: string[]): boolean {
+  const lower = text.toLowerCase();
+  return words.every((w) => lower.includes(w));
 }
+
+const matches = (info: ResourceTypeInfo, words: string[]) =>
+  includesAll(`${info.title} ${info.type} ${info.category} ${info.summary}`, words);
+
+const matchesName = (info: ResourceTypeInfo, words: string[]) =>
+  includesAll(`${info.title} ${info.type}`, words);
 
 export const optionId = (info: ResourceTypeInfo) =>
   `picker-${info.mode === "data" ? "data-" : ""}${info.type.replace(/^dokploy_/, "")}`;
@@ -60,7 +66,8 @@ export function ResourcePicker({
 }) {
   const [mode, setMode] = useState<ResourceMode>("resource");
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
+  /** Null until the user moves the selection. Then the first type whose name matches is selected. */
+  const [active, setActive] = useState<number | null>(null);
   const [fromExample, setFromExample] = useState(true);
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
@@ -68,14 +75,19 @@ export function ResourcePicker({
     // Each open starts with an empty filter, at the top of the list.
     if (open) {
       setQuery("");
-      setActive(0);
+      setActive(null);
     }
   }
   const listId = useId();
   const all = typesOf(schema);
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const shown = all[mode].filter((info) => matches(info, words));
-  const current = shown[Math.min(active, shown.length - 1)];
+  const best = Math.max(
+    0,
+    shown.findIndex((info) => matchesName(info, words)),
+  );
+  const index = Math.min(active ?? best, shown.length - 1);
+  const current = shown[index];
   const groups = CATEGORIES.map((category) => ({
     category,
     items: shown.filter((i) => i.category === category),
@@ -96,8 +108,8 @@ export function ResourcePicker({
     const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 8, PageUp: -8 }[e.key];
     if (step !== undefined && shown.length > 0) {
       e.preventDefault();
-      const i = Math.min(active, shown.length - 1);
-      const next = Math.abs(step) === 1 ? (i + step + shown.length) % shown.length : i + step;
+      const next =
+        Math.abs(step) === 1 ? (index + step + shown.length) % shown.length : index + step;
       setActive(Math.max(0, Math.min(shown.length - 1, next)));
     } else if (e.key === "Enter") {
       e.preventDefault();
@@ -138,7 +150,7 @@ export function ResourcePicker({
               variant="command"
               onChange={(e) => {
                 setQuery(e.currentTarget.value);
-                setActive(0);
+                setActive(null);
               }}
               onKeyDown={onKeyDown}
             />
@@ -154,7 +166,7 @@ export function ResourcePicker({
                 const picked = next[0];
                 if (picked === "resource" || picked === "data") {
                   setMode(picked);
-                  setActive(0);
+                  setActive(null);
                 }
               }}
             >

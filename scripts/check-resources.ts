@@ -16,7 +16,7 @@ if (out === "") throw new Error("Usage: bun scripts/check-resources.ts <out-dir>
 
 const started = performance.now();
 const file = await readFile(
-  new URL("../public/schemas/schema-v1.13.0.json", import.meta.url),
+  new URL("../public/schemas/schema-v1.16.0.json", import.meta.url),
   "utf8",
 );
 const schema = SchemaFile.parse(JSON.parse(file)).provider_schemas[PROVIDER_ADDRESS];

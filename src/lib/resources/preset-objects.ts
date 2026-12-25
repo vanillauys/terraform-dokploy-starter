@@ -19,7 +19,7 @@ export type PresetObject =
 
 export type PresetObjectKind = PresetObject["kind"];
 
-const SOURCES = ["github", "gitlab", "bitbucket", "gitea", "git"];
+const SOURCES = ["github", "gitlab", "bitbucket", "gitea", "azure_devops", "git"];
 const EVENTS = [
   "app_deploy",
   "app_build_error",

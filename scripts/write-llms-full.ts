@@ -19,7 +19,7 @@ const presets = PRESETS.map((p) => {
 });
 const schema = JSON.stringify(z.toJSONSchema(Config, { io: "input" }), null, 2);
 const provider = SchemaFile.parse(
-  JSON.parse(await readFile("public/schemas/schema-v1.13.0.json", "utf8")),
+  JSON.parse(await readFile("public/schemas/schema-v1.16.0.json", "utf8")),
 ).provider_schemas[PROVIDER_ADDRESS];
 const types = (mode: "resource" | "data") =>
   resourceTypes(provider, mode).map((t) => `- \`${t.type}\` (${t.category}): ${t.summary}`);

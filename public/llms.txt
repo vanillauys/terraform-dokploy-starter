@@ -26,7 +26,7 @@ To make a link without the page: write the JSON of the fields that you change, c
 
 ### The config model
 
-- `version`: the provider version. Now only `"1.13.0"`.
+- `version`: the provider version. Now only `"1.16.0"`.
 - `project`: `name`, `description`, `dev` (true adds a `dev` environment beside `production`).
 - `github`: `providerName`, the name of the GitHub App in Dokploy. The files look it up with a data source.
 - `gitlab`: `name`, `url` (empty means gitlab.com), `groupName`.
@@ -61,7 +61,7 @@ To make a link without the page: write the JSON of the fields that you change, c
 - [llms-full.txt](llms-full.txt): this file, plus a share link for each preset, the list of resource types and data sources, and the JSON Schema of the config.
 - [Provider docs](https://registry.terraform.io/providers/vanillauys/dokploy/latest/docs): each resource and attribute of `vanillauys/dokploy`.
 - [Provider source](https://github.com/vanillauys/terraform-provider-dokploy): examples for each resource in `examples/resources/`.
-- [Provider schema](schemas/schema-v1.13.0.json): the output of `terraform providers schema -json` for version 1.13.0.
+- [Provider schema](schemas/schema-v1.16.0.json): the output of `terraform providers schema -json` for version 1.16.0.
 
 ## Optional
 

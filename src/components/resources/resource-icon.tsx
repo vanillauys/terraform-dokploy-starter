@@ -8,12 +8,14 @@ import {
   CalendarClock,
   Container,
   EthernetPort,
+  Eye,
   FileBadge,
   FileDiff,
   GitBranch,
   Globe,
   HardDrive,
   KeyRound,
+  LogIn,
   type LucideIcon,
   Mail,
   MessageSquare,
@@ -58,6 +60,7 @@ const TILES: Readonly<Record<string, TileKind>> = {
 
 /** The types with a brand logo. */
 const TECH: Readonly<Record<string, TechName>> = {
+  dokploy_azure_devops_provider: "azuredevops",
   dokploy_bitbucket_provider: "bitbucket",
   dokploy_gitea_provider: "gitea",
   dokploy_mattermost_notification: "mattermost",
@@ -75,6 +78,7 @@ const GLYPHS: Readonly<Record<string, LucideIcon>> = {
   dokploy_patch: FileDiff,
   dokploy_environment_variables: Variable,
   dokploy_schedule: CalendarClock,
+  dokploy_preview_deployment: Eye,
   dokploy_domain: Globe,
   dokploy_environment: GitBranch,
   dokploy_tag: Tag,
@@ -86,6 +90,7 @@ const GLYPHS: Readonly<Record<string, LucideIcon>> = {
   dokploy_registry: Container,
   dokploy_web_server_settings: Settings2,
   dokploy_organization: Building2,
+  dokploy_organization_sign_in_requirement: LogIn,
   dokploy_user: User,
   dokploy_user_permissions: UserCog,
   dokploy_api_key: KeyRound,
