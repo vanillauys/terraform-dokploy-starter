@@ -73,7 +73,7 @@ const FAQ = [
   },
   {
     q: "Can I add a resource that the parts do not cover?",
-    a: "Yes. The Resources part adds any of the 51 resource types and 47 data sources of the provider, with a form from the provider schema. A value can be a literal, a reference to another block, a variable, or a secret. Each preset item also has More settings for the arguments that its form does not show.",
+    a: "Yes. The Resources part adds any of the 54 resource types and 48 data sources of the provider, with a form from the provider schema. A value can be a literal, a reference to another block, a variable, or a secret. Each preset item also has More settings for the arguments that its form does not show.",
   },
   {
     q: "Is this an official Dokploy tool?",

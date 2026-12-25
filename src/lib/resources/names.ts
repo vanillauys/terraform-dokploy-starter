@@ -27,7 +27,9 @@ const TITLES: Readonly<Record<string, string>> = {
   dokploy_gitlab_provider: "GitLab provider",
   dokploy_gitea_provider: "Gitea provider",
   dokploy_bitbucket_provider: "Bitbucket provider",
+  dokploy_azure_devops_provider: "Azure DevOps provider",
   dokploy_ntfy_notification: "ntfy notification",
+  dokploy_organization_sign_in_requirement: "Sign-in requirement",
   dokploy_teams_notification: "Microsoft Teams notification",
   dokploy_web_server_backup: "Dokploy server backup",
   dokploy_web_server_settings: "Dokploy server settings",
@@ -50,6 +52,7 @@ const CATEGORY_OF: Readonly<Record<string, Category>> = {
   dokploy_patch: "Service settings",
   dokploy_environment_variables: "Service settings",
   dokploy_schedule: "Service settings",
+  dokploy_preview_deployment: "Service settings",
   dokploy_project: "Projects",
   dokploy_environment: "Projects",
   dokploy_tag: "Projects",
@@ -64,6 +67,7 @@ const CATEGORY_OF: Readonly<Record<string, Category>> = {
   dokploy_registry: "Infrastructure",
   dokploy_web_server_settings: "Infrastructure",
   dokploy_organization: "Organization",
+  dokploy_organization_sign_in_requirement: "Organization",
   dokploy_user: "Organization",
   dokploy_user_permissions: "Organization",
   dokploy_api_key: "Organization",
@@ -74,7 +78,8 @@ export function typeCategory(type: string): Category {
   const known = CATEGORY_OF[type];
   if (known !== undefined) return known;
   if (type.endsWith("_notification")) return "Notifications";
-  if (/^dokploy_(github|gitlab|gitea|bitbucket)_provider$/.test(type)) return "Git providers";
+  if (/^dokploy_(github|gitlab|gitea|bitbucket|azure_devops)_provider$/.test(type))
+    return "Git providers";
   return "Integrations";
 }
 

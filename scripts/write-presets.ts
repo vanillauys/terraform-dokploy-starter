@@ -10,7 +10,7 @@ if (!out) throw new Error("Usage: bun scripts/write-presets.ts <out-dir>");
 
 // The phase 2 presets hold extra resources. The generator writes them only with the schema.
 const text = await readFile(
-  new URL("../public/schemas/schema-v1.13.0.json", import.meta.url),
+  new URL("../public/schemas/schema-v1.16.0.json", import.meta.url),
   "utf8",
 );
 const schema = SchemaFile.parse(JSON.parse(text)).provider_schemas[PROVIDER_ADDRESS];

@@ -12,7 +12,7 @@ import { encodeConfig } from "@/lib/url-state";
 /** The provider schema that the page loads, from `public/schemas/`. */
 export const SCHEMA: ProviderSchema = SchemaFile.parse(
   JSON.parse(
-    readFileSync(new URL("../public/schemas/schema-v1.13.0.json", import.meta.url), "utf8"),
+    readFileSync(new URL("../public/schemas/schema-v1.16.0.json", import.meta.url), "utf8"),
   ),
 ).provider_schemas[PROVIDER_ADDRESS];
 

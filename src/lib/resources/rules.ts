@@ -31,8 +31,9 @@ const atMostOne = (attributes: readonly string[], message: string): ValidatorRul
   message,
 });
 
-const APPLICATION_SOURCES = ["github", "gitlab", "bitbucket", "gitea", "git", "docker"];
-const COMPOSE_SOURCES = ["github", "gitlab", "bitbucket", "gitea", "git", "raw"];
+const GIT_SOURCES = ["github", "gitlab", "bitbucket", "gitea", "azure_devops", "git"];
+const APPLICATION_SOURCES = [...GIT_SOURCES, "docker"];
+const COMPOSE_SOURCES = [...GIT_SOURCES, "raw"];
 const REPLICAS = atMostOne(
   ["replicas", "swarm.mode"],
   "Set replicas or swarm.mode, not both. Dokploy uses swarm.mode when both are set.",
@@ -78,6 +79,23 @@ export const RESOURCE_RULES: Readonly<Record<string, readonly ValidatorRule[]>> 
   ],
   dokploy_domain: [
     oneOf(["application_id", "compose_id"], "Set exactly one of application_id and compose_id."),
+  ],
+  dokploy_preview_deployment: [oneOf(["branch", "tag"], "Set exactly one of branch and tag.")],
+  dokploy_api_key: [
+    {
+      kind: "forbiddenWhen",
+      attributes: ["access.capabilities"],
+      when: { attribute: "access.type", equals: ["readOnly"] },
+      message: "A read-only key (access.type = readOnly) cannot set access.capabilities.",
+    },
+  ],
+  dokploy_destination: [
+    {
+      kind: "requiredTogether",
+      attributes: ["access_key", "secret_access_key"],
+      message:
+        "Set access_key and secret_access_key together. Set neither to use the IAM role or the environment credentials of the machine that runs the backup.",
+    },
   ],
   dokploy_environment_variables: [
     oneOf(
@@ -313,6 +331,8 @@ export const ENUMS: Readonly<Record<string, readonly string[]>> = Object.fromEnt
   ["dokploy_port.publish_mode", ["host", "ingress"]],
   ["dokploy_network.driver", ["bridge", "overlay"]],
   ["dokploy_domain.certificate_type", CERTIFICATE_TYPES],
+  ["dokploy_api_key.access.type", ["readOnly", "custom"]],
+  ["dokploy_organization_sign_in_requirement.requirement", ["none", "two_factor", "passkey"]],
 ]);
 
 /** The value of one attribute for a rule check: set, a known string, or not set. */

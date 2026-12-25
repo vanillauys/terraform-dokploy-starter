@@ -27,21 +27,21 @@ The form never asks for a secret. Each password, token, and API key becomes a `s
 
 ## Resources
 
-The Resources part adds any of the 51 resource types and 47 data sources of the provider. Press `r` or select "Add a resource" to open the picker. Each type has an example that is a working start, or you can start empty. The form comes from the provider schema: the required attributes first, then the common ones, then all attributes behind a filter. A value can be a literal, a reference to another block of the config, an input variable, or a secret variable. A reference follows its target when you move, copy, or remove an item.
+The Resources part adds any of the 54 resource types and 48 data sources of the provider. Press `r` or select "Add a resource" to open the picker. Each type has an example that is a working start, or you can start empty. The form comes from the provider schema: the required attributes first, then the common ones, then all attributes behind a filter. A value can be a literal, a reference to another block of the config, an input variable, or a secret variable. A reference follows its target when you move, copy, or remove an item.
 
 The resource types, by category:
 
 - Services: `application`, `compose`, `libsql`, `mariadb`, `mongo`, `mysql`, `postgres`, `redis`.
-- Service settings: `domain`, `environment_variables`, `mount`, `patch`, `port`, `redirect`, `schedule`, `security`.
+- Service settings: `domain`, `environment_variables`, `mount`, `patch`, `port`, `preview_deployment`, `redirect`, `schedule`, `security`.
 - Projects: `environment`, `project`, `tag`.
 - Backups: `backup`, `destination`, `web_server_backup`, `volume_backup`.
 - Notifications: `custom_notification`, `discord_notification`, `email_notification`, `gotify_notification`, `lark_notification`, `mattermost_notification`, `teams_notification`, `ntfy_notification`, `pushover_notification`, `resend_notification`, `slack_notification`, `telegram_notification`.
-- Git providers: `bitbucket_provider`, `gitea_provider`, `gitlab_provider`.
+- Git providers: `azure_devops_provider`, `bitbucket_provider`, `gitea_provider`, `gitlab_provider`.
 - Infrastructure: `certificate`, `web_server_settings`, `network`, `registry`, `server`, `ssh_key`.
-- Organization: `api_key`, `organization`, `user`, `user_permissions`.
+- Organization: `api_key`, `organization`, `organization_sign_in_requirement`, `user`, `user_permissions`.
 - Integrations: `ai`, `telemetry_provider`, `vault_provider`.
 
-Each name has the `dokploy_` prefix in Terraform. The data sources: `application`, `compose`, `libsql`, `mariadb`, `mongo`, `mysql`, `postgres`, `redis`, `domain`, `mount`, `patch`, `port`, `redirect`, `schedule`, `security`, `environment`, `project`, `tag`, `backup`, `destination`, `volume_backup`, `custom_notification`, `discord_notification`, `email_notification`, `gotify_notification`, `lark_notification`, `mattermost_notification`, `teams_notification`, `ntfy_notification`, `pushover_notification`, `resend_notification`, `slack_notification`, `telegram_notification`, `bitbucket_provider`, `gitea_provider`, `github_provider`, `gitlab_provider`, `certificate`, `network`, `registry`, `server`, `ssh_key`, `organization`, `user`, `ai`, `telemetry_provider`, `vault_provider`.
+Each name has the `dokploy_` prefix in Terraform. The data sources: `application`, `compose`, `libsql`, `mariadb`, `mongo`, `mysql`, `postgres`, `redis`, `domain`, `mount`, `patch`, `port`, `redirect`, `schedule`, `security`, `environment`, `project`, `tag`, `backup`, `destination`, `volume_backup`, `custom_notification`, `discord_notification`, `email_notification`, `gotify_notification`, `lark_notification`, `mattermost_notification`, `teams_notification`, `ntfy_notification`, `pushover_notification`, `resend_notification`, `slack_notification`, `telegram_notification`, `azure_devops_provider`, `bitbucket_provider`, `gitea_provider`, `github_provider`, `gitlab_provider`, `certificate`, `network`, `registry`, `server`, `ssh_key`, `organization`, `user`, `ai`, `telemetry_provider`, `vault_provider`.
 
 The extra resources need the provider schema, which the page loads from `public/schemas/`. While it loads, the page waits to show the files, so that they never leave out your resources.
 

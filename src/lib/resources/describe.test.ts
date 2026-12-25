@@ -17,7 +17,7 @@ import { DATA_SOURCE_RULES, ENUMS, RESOURCE_RULES, type ValidatorRule } from "./
 import { schemaAttributes, type SchemaAttributes } from "./tree";
 
 const file = readFileSync(
-  new URL("../../../public/schemas/schema-v1.13.0.json", import.meta.url),
+  new URL("../../../public/schemas/schema-v1.16.0.json", import.meta.url),
   "utf8",
 );
 const schema = SchemaFile.parse(JSON.parse(file)).provider_schemas[PROVIDER_ADDRESS];
@@ -54,11 +54,15 @@ function rulePaths(rule: ValidatorRule): string[] {
 }
 
 describe("describeResource", () => {
-  it("knows 51 resource types and 47 data sources", () => {
-    expect(types).toHaveLength(51);
-    expect(dataTypes).toHaveLength(47);
-    expect(resourceTypes(schema)).toHaveLength(51);
-    expect(resourceTypes(schema, "data")).toHaveLength(47);
+  it("knows 54 resource types and 48 data sources", () => {
+    expect(types).toHaveLength(54);
+    expect(dataTypes).toHaveLength(48);
+    expect(resourceTypes(schema)).toHaveLength(54);
+    expect(resourceTypes(schema, "data")).toHaveLength(48);
+  });
+
+  it("has one example for each resource type, in the order of the schema", () => {
+    expect(RESOURCE_EXAMPLES.map((r) => r.type)).toEqual(types);
   });
 
   it("gives each resource type a title, a category, and a summary", () => {
